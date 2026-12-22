@@ -1,0 +1,99 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { portfolioData } from '../data';
+
+const { beforeAfter } = portfolioData;
+const initialPos =
+  typeof beforeAfter.initialPosition === 'number' ? beforeAfter.initialPosition : 50;
+---
+
+<BaseLayout title={beforeAfter.pageTitle}>
+  <section class="page-band-yellow">
+    <div class="container">
+      {beforeAfter.heading && <h1 class="page-title-lg">{beforeAfter.heading}</h1>}
+      {beforeAfter.subheading && <p class="page-subtitle">{beforeAfter.subheading}</p>}
+    </div>
+  </section>
+
+  <section class="page-band-black">
+    <div class="container">
+      <div id="ba-slider" class="ba-slider" data-initial-pos={initialPos}>
+        <div id="ba-after-layer" class="ba-layer"></div>
+        {beforeAfter.afterLabel && (
+          <span class="ba-label ba-label-right">{beforeAfter.afterLabel}</span>
+        )}
+
+        <div
+          id="ba-before-layer"
+          class="ba-layer ba-before-layer"
+          style={`clip-path: inset(0 ${100 - initialPos}% 0 0);`}
+        ></div>
+        {beforeAfter.beforeLabel && (
+          <span class="ba-label ba-label-left">{beforeAfter.beforeLabel}</span>
+        )}
+
+        <div id="ba-divider" class="ba-divider" style={`left: ${initialPos}%;`}>
+          <div class="ba-handle">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="square" d="M8 9l-3 3 3 3m8-6l3 3-3 3" />
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    function initBeforeAfterSlider() {
+      const slider = document.getElementById('ba-slider');
+      const beforeLayer = document.getElementById('ba-before-layer');
+      const divider = document.getElementById('ba-divider');
+
+      if (!slider || !beforeLayer || !divider) return;
+      if (slider.dataset.bound === 'true') return;
+      slider.dataset.bound = 'true';
+
+      const setPosition = (pct: number) => {
+        const clamped = Math.max(0, Math.min(100, pct));
+        beforeLayer.style.clipPath = `inset(0 ${100 - clamped}% 0 0)`;
+        divider.style.left = `${clamped}%`;
+      };
+
+      const initial = Number(slider.dataset.initialPos || '50');
+      setPosition(Number.isFinite(initial) ? initial : 50);
+
+      let isDragging = false;
+
+      const updateFromClientX = (clientX: number) => {
+        const rect = slider.getBoundingClientRect();
+        if (!rect.width) return;
+        const pct = ((clientX - rect.left) / rect.width) * 100;
+        setPosition(pct);
+      };
+
+      slider.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        slider.setPointerCapture(e.pointerId);
+        updateFromClientX(e.clientX);
+      });
+
+      slider.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        updateFromClientX(e.clientX);
+      });
+
+      const stopDragging = (e: PointerEvent) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (slider.hasPointerCapture(e.pointerId)) {
+          slider.releasePointerCapture(e.pointerId);
+        }
+      };
+
+      slider.addEventListener('pointerup', stopDragging);
+      slider.addEventListener('pointercancel', stopDragging);
+    }
+
+    document.addEventListener('astro:page-load', initBeforeAfterSlider);
+  </script>
+</BaseLayout>

@@ -1,0 +1,257 @@
+---
+import { ClientRouter, fade } from 'astro:transitions';
+import { portfolioData } from '../data';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  hideNavUntilWork?: boolean;
+}
+
+const { title, hideNavUntilWork = false } = Astro.props;
+const pageTitle = [title, portfolioData.meta.titleSuffix].filter(Boolean).join(' — ');
+
+const normalizePath = (path: string) => (path === '/' ? '/' : path.replace(/\/+$/, ''));
+const currentPath = normalizePath(Astro.url.pathname);
+
+const validNavLinks = portfolioData.nav.links.filter(
+  (link) => link.label.trim().length > 0 && link.href.trim().length > 0
+);
+const validFooterCells = portfolioData.footer.cells.filter(
+  (cell) => cell.label.trim().length > 0 && cell.href.trim().length > 0
+);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    {pageTitle && <title>{pageTitle}</title>}
+    {portfolioData.meta.description && (
+      <meta name="description" content={portfolioData.meta.description} />
+    )}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      try {
+        var raw = localStorage.getItem('rishi_theme_cache');
+        if (raw) {
+          var vars = JSON.parse(raw);
+          var s = document.documentElement.style;
+          for (var k in vars) {
+            if (Object.prototype.hasOwnProperty.call(vars, k)) {
+              s.setProperty(k, vars[k]);
+            }
+          }
+        }
+      } catch (e) {}
+    </script>
+    <ClientRouter />
+  </head>
+  <body>
+    <header
+      id="site-header"
+      class={`site-header${hideNavUntilWork ? ' nav-hidden' : ''}`}
+      data-nav-work-only={hideNavUntilWork ? 'true' : 'false'}
+    >
+      <div class="container nav-bar">
+        {portfolioData.brand.name && (
+          <a href="/" class="nav-brand">
+            {portfolioData.brand.name}
+          </a>
+        )}
+
+        {validNavLinks.length > 0 && (
+          <nav class="nav-links" aria-label="Primary">
+            {validNavLinks.map((link) => {
+              const isActive = currentPath === normalizePath(link.href);
+              return (
+                <a
+                  href={link.href}
+                  class={`nav-link${isActive ? ' active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                >
+                  {link.label}
+                </a>
+              );
+            })}
+          </nav>
+        )}
+
+        {validNavLinks.length > 0 && (
+          <button
+            id="mobile-menu-btn"
+            type="button"
+            class="mobile-menu-btn"
+            aria-label={portfolioData.nav.menuAriaLabel}
+            aria-expanded="false"
+          >
+            <svg
+              id="menu-icon-open"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path stroke-linecap="square" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+            <svg
+              id="menu-icon-close"
+              class="hidden"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path stroke-linecap="square" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        )}
+      </div>
+
+      {validNavLinks.length > 0 && (
+        <nav id="mobile-menu" class="mobile-menu" aria-label="Mobile">
+          {validNavLinks.map((link) => {
+            const isActive = currentPath === normalizePath(link.href);
+            return (
+              <a
+                href={link.href}
+                class={`mobile-nav-link${isActive ? ' active' : ''}`}
+                aria-current={isActive ? 'page' : undefined}
+              >
+                {link.label}
+              </a>
+            );
+          })}
+        </nav>
+      )}
+    </header>
+
+    <main transition:animate={fade({ duration: '0.18s' })}>
+      <slot />
+    </main>
+
+    {portfolioData.sections.footer && (
+      <footer class="site-footer">
+        {portfolioData.footer.heading && (
+          <div class="footer-top">
+            <div class="container">
+              <h2 class="footer-huge">{portfolioData.footer.heading}</h2>
+            </div>
+          </div>
+        )}
+
+        {validFooterCells.length > 0 && (
+          <div class="footer-cells-grid">
+            {validFooterCells.map((cell) => (
+              <a
+                href={cell.href}
+                target={cell.external ? '_blank' : undefined}
+                rel={cell.external ? 'noopener noreferrer' : undefined}
+                class="footer-cell"
+              >
+                <div>
+                  {cell.sublabel && <span class="footer-cell-sub">{cell.sublabel}</span>}
+                  <span class="footer-cell-label">{cell.label}</span>
+                </div>
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="square" d="M7 17L17 7M9 7h8v8" />
+                </svg>
+              </a>
+            ))}
+          </div>
+        )}
+
+        {portfolioData.footer.copyright && (
+          <div class="container footer-bottom">
+            <span>{portfolioData.footer.copyright}</span>
+          </div>
+        )}
+      </footer>
+    )}
+
+    <script>
+      import {
+        fetchContentFromDb,
+        populateIntroFromContent,
+        populatePageFromContent,
+      } from '../scripts/contentLoader';
+      import {
+        destroyIntro,
+        initIntro,
+        markSiteNavigation,
+        shouldSkipIntroOnSwap,
+      } from '../scripts/intro';
+      import { destroyMotion, initMotion } from '../scripts/motion';
+      import { applyThemeToDocument, fetchThemeFromDb } from '../theme';
+
+      function initMobileMenu() {
+        const menuBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        const openIcon = document.getElementById('menu-icon-open');
+        const closeIcon = document.getElementById('menu-icon-close');
+
+        if (!menuBtn || !mobileMenu || !openIcon || !closeIcon) return;
+        if (menuBtn.dataset.bound === 'true') return;
+        menuBtn.dataset.bound = 'true';
+
+        const toggleMenu = (forceClose = false) => {
+          const isOpen = mobileMenu.classList.contains('open');
+          const shouldOpen = forceClose ? false : !isOpen;
+          mobileMenu.classList.toggle('open', shouldOpen);
+          openIcon.classList.toggle('hidden', shouldOpen);
+          closeIcon.classList.toggle('hidden', !shouldOpen);
+          menuBtn.setAttribute('aria-expanded', String(shouldOpen));
+        };
+
+        menuBtn.addEventListener('click', () => toggleMenu());
+        mobileMenu.querySelectorAll('.mobile-nav-link').forEach((link) => {
+          link.addEventListener('click', () => toggleMenu(true));
+        });
+      }
+
+      document.addEventListener('astro:before-preparation', () => {
+        markSiteNavigation();
+      });
+
+      document.addEventListener('astro:before-swap', (event) => {
+        destroyIntro();
+        destroyMotion();
+
+        if (shouldSkipIntroOnSwap()) {
+          const incomingPreloader = (event as TransitionBeforeSwapEvent).newDocument?.getElementById(
+            'preloader'
+          );
+          incomingPreloader?.classList.add('hidden');
+        }
+      });
+
+      document.addEventListener('astro:page-load', async () => {
+        initMobileMenu();
+        const [theme, content] = await Promise.all([fetchThemeFromDb(), fetchContentFromDb()]);
+        applyThemeToDocument(theme);
+        populateIntroFromContent(content);
+        populatePageFromContent(content);
+        initMotion();
+        void initIntro();
+      });
+    </script>
+  </body>
+</html>

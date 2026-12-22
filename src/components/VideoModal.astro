@@ -1,0 +1,170 @@
+---
+import { portfolioData } from '../data';
+---
+
+<div
+  id="video-modal"
+  class="video-modal"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="video-modal-title"
+>
+  <div class="video-modal-inner">
+    <div class="video-modal-header">
+      <h3 id="video-modal-title" class="video-modal-title"></h3>
+      <button
+        id="video-modal-close"
+        type="button"
+        class="video-modal-close"
+        aria-label={portfolioData.videoModal.closeAriaLabel}
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div id="video-modal-frame-wrap" class="video-modal-frame-wrap">
+      <iframe
+        id="video-modal-iframe"
+        class="video-modal-iframe"
+        src=""
+        title=""
+        allow="autoplay; fullscreen; picture-in-picture"
+        allowfullscreen
+      ></iframe>
+      <video
+        id="video-modal-player"
+        class="video-modal-video hidden"
+        controls
+        playsinline
+      ></video>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { pauseSmoothScroll, resumeSmoothScroll } from '../scripts/motion';
+
+  function isHttpsUrl(url: string): boolean {
+    try {
+      return new URL(url.trim()).protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function toEmbedUrl(url: string): string {
+    if (!isHttpsUrl(url)) return '';
+    try {
+      const parsed = new URL(url.trim());
+      const host = parsed.hostname.replace(/^www\./, '');
+
+      if (host === 'youtube.com' || host === 'm.youtube.com') {
+        if (parsed.pathname.startsWith('/shorts/')) {
+          const id = parsed.pathname.split('/shorts/')[1]?.split('/')[0];
+          return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : '';
+        }
+        if (parsed.pathname.startsWith('/embed/')) {
+          return `${url}${url.includes('?') ? '&' : '?'}autoplay=1`;
+        }
+        const id = parsed.searchParams.get('v');
+        return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : '';
+      }
+
+      if (host === 'youtu.be') {
+        const id = parsed.pathname.slice(1).split('/')[0];
+        return id ? `https://www.youtube.com/embed/${id}?autoplay=1` : '';
+      }
+
+      if (host === 'vimeo.com') {
+        const id = parsed.pathname.slice(1).split('/')[0];
+        return id ? `https://player.vimeo.com/video/${id}?autoplay=1` : '';
+      }
+
+      if (host === 'player.vimeo.com') {
+        return `${url}${url.includes('?') ? '&' : '?'}autoplay=1`;
+      }
+    } catch {
+      return '';
+    }
+    return '';
+  }
+
+  function initVideoModal() {
+    const modal = document.getElementById('video-modal');
+    const iframe = document.getElementById('video-modal-iframe') as HTMLIFrameElement | null;
+    const videoEl = document.getElementById('video-modal-player') as HTMLVideoElement | null;
+    const titleEl = document.getElementById('video-modal-title');
+    const closeBtn = document.getElementById('video-modal-close');
+    const frameWrap = document.getElementById('video-modal-frame-wrap');
+
+    if (!modal || !iframe || !videoEl || !titleEl || !closeBtn || !frameWrap) return;
+    if (modal.dataset.bound === 'true') return;
+    modal.dataset.bound = 'true';
+
+    const closeModal = () => {
+      iframe.src = '';
+      iframe.classList.add('hidden');
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+      videoEl.classList.add('hidden');
+      modal.classList.remove('open');
+      document.body.style.overflow = '';
+      resumeSmoothScroll();
+    };
+
+    const openModal = (videoUrl: string, title = '', isVertical = false) => {
+      if (!isHttpsUrl(videoUrl)) return;
+
+      if (title.trim()) {
+        titleEl.textContent = title;
+        titleEl.classList.remove('hidden');
+      } else {
+        titleEl.textContent = '';
+        titleEl.classList.add('hidden');
+      }
+
+      frameWrap.classList.toggle('vertical', isVertical);
+
+      const embed = toEmbedUrl(videoUrl);
+      if (embed) {
+        videoEl.pause();
+        videoEl.removeAttribute('src');
+        videoEl.classList.add('hidden');
+        iframe.classList.remove('hidden');
+        iframe.src = embed;
+      } else {
+        iframe.src = '';
+        iframe.classList.add('hidden');
+        videoEl.classList.remove('hidden');
+        videoEl.src = videoUrl.trim();
+        void videoEl.play().catch(() => {});
+      }
+
+      modal.classList.add('open');
+      document.body.style.overflow = 'hidden';
+      pauseSmoothScroll();
+    };
+
+    document.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement | null;
+      const trigger = target?.closest<HTMLElement>('[data-video-url]');
+      if (!trigger) return;
+      const url = trigger.dataset.videoUrl || '';
+      const title = trigger.dataset.videoTitle || '';
+      const isVertical = trigger.dataset.videoVertical === 'true';
+      if (url) openModal(url, title, isVertical);
+    });
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && modal.classList.contains('open')) closeModal();
+    });
+  }
+
+  document.addEventListener('astro:page-load', initVideoModal);
+</script>

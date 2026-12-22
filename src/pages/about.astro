@@ -1,0 +1,53 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { portfolioData } from '../data';
+
+const { about, services } = portfolioData;
+const validServices = services.items.filter(
+  (item) => item.title.trim().length > 0 || item.description.trim().length > 0
+);
+---
+
+<BaseLayout title={about.pageTitle}>
+  <!-- About -->
+  <section class="page-band-yellow" style="padding-bottom: 4.5rem;">
+    <div class="container home-about-grid">
+      <div id="about-page-portrait" class="bw-portrait-box"></div>
+
+      <div class="home-about-content">
+        <div>
+          {about.heading && <h1 class="page-title-lg">{about.heading}</h1>}
+          {about.subheading && <p class="home-about-role">{about.subheading}</p>}
+          {about.bio && <p class="about-page-bio">{about.bio}</p>}
+        </div>
+
+        {about.ctaLabel && about.ctaHref && (
+          <div style="margin-top: 2rem;">
+            <a href={about.ctaHref} class="btn-poster-primary">
+              {about.ctaLabel}
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  </section>
+
+  <!-- Services -->
+  <section class="page-band-cream">
+    <div class="container">
+      {services.heading && <h2 class="page-title-lg">{services.heading}</h2>}
+      {services.subheading && <p class="page-subtitle">{services.subheading}</p>}
+
+      {validServices.length > 0 && (
+        <div class="services-grid">
+          {validServices.map((item) => (
+            <article class="service-card">
+              {item.title && <h3 class="service-title">{item.title}</h3>}
+              {item.description && <p class="service-desc">{item.description}</p>}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>

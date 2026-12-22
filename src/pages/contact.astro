@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { portfolioData } from '../data';
+
+const { contact } = portfolioData;
+const hasWhatsapp = contact.whatsapp.label.trim().length > 0 && contact.whatsapp.href.trim().length > 0;
+const hasInstagram = contact.instagram.label.trim().length > 0 && contact.instagram.href.trim().length > 0;
+---
+
+<BaseLayout title={contact.pageTitle}>
+  <section class="page-band-yellow">
+    <div class="container">
+      {contact.heading && <h1 class="page-title-lg">{contact.heading}</h1>}
+      {contact.subheading && <p class="page-subtitle">{contact.subheading}</p>}
+    </div>
+  </section>
+
+  <section class="page-band-black">
+    <div class="container">
+      {(hasWhatsapp || hasInstagram) && (
+        <div class="contact-actions">
+          {hasWhatsapp && (
+            <a
+              href={contact.whatsapp.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-poster-primary"
+            >
+              {contact.whatsapp.label}
+            </a>
+          )}
+          {hasInstagram && (
+            <a
+              href={contact.instagram.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn-poster-outline"
+            >
+              {contact.instagram.label}
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>

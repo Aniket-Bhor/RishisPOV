@@ -1,0 +1,105 @@
+---
+import '../styles/admin.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — Rishi's POV</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="admin-root">
+      <!-- Auth Screens -->
+      <div id="admin-auth-wrap" class="adm-auth-wrap">
+        <div class="adm-auth-card">
+          <div id="admin-auth-msg" class="adm-banner adm-banner-err hidden"></div>
+
+          <div id="admin-setup-box" class="hidden">
+            <h1 class="adm-auth-title">Create Admin Account</h1>
+            <p class="adm-auth-sub">Set your login details once to manage your site.</p>
+            <form id="admin-setup-form" class="adm-form">
+              <div class="adm-field">
+                <label for="setup-username" class="adm-label">Username</label>
+                <input id="setup-username" type="text" class="adm-input" required />
+              </div>
+              <div class="adm-field">
+                <label for="setup-password" class="adm-label">Password</label>
+                <input id="setup-password" type="password" class="adm-input" required />
+              </div>
+              <div class="adm-field">
+                <label for="setup-confirm" class="adm-label">Confirm Password</label>
+                <input id="setup-confirm" type="password" class="adm-input" required />
+              </div>
+              <button type="submit" class="adm-btn adm-btn-primary">Create Account</button>
+            </form>
+          </div>
+
+          <div id="admin-login-box" class="hidden">
+            <h1 class="adm-auth-title">Admin Login</h1>
+            <p class="adm-auth-sub">Sign in to manage photos, videos, and theme.</p>
+            <form id="admin-login-form" class="adm-form">
+              <div class="adm-field">
+                <label for="login-username" class="adm-label">Username</label>
+                <input id="login-username" type="text" class="adm-input" required />
+              </div>
+              <div class="adm-field">
+                <label for="login-password" class="adm-label">Password</label>
+                <input id="login-password" type="password" class="adm-input" required />
+              </div>
+              <button type="submit" class="adm-btn adm-btn-primary">Sign In</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Admin Shell -->
+      <div id="admin-manager-box" class="adm-shell hidden">
+        <aside class="adm-sidebar">
+          <div class="adm-brand">Rishi's POV</div>
+          <nav class="adm-nav" aria-label="Admin sections">
+            <button type="button" data-nav="photos" class="adm-nav-btn active">Photos</button>
+            <button type="button" data-nav="videos" class="adm-nav-btn">Videos</button>
+            <button type="button" data-nav="theme" class="adm-nav-btn">Theme</button>
+          </nav>
+          <button id="admin-logout-btn" type="button" class="adm-logout-btn">Logout</button>
+        </aside>
+
+        <main class="adm-main">
+          <div class="adm-header">
+            <div>
+              <h1 id="admin-section-title" class="adm-title"></h1>
+              <p id="admin-section-hint" class="adm-hint"></p>
+            </div>
+            <button id="admin-seed-btn" type="button" class="adm-btn">
+              Load sample content
+            </button>
+          </div>
+
+          <div id="admin-subtabs" class="adm-subtabs"></div>
+          <div id="admin-editor-host"></div>
+          <div id="admin-section-body"></div>
+        </main>
+
+        <div class="adm-save-bar">
+          <span id="admin-save-status" class="adm-save-status">All changes saved</span>
+          <button id="admin-save-btn" type="button" class="adm-btn adm-btn-primary">
+            Save Changes
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      import { initAdminPage } from '../scripts/admin';
+      void initAdminPage();
+    </script>
+  </body>
+</html>

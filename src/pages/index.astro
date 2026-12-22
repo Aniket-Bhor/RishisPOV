@@ -1,0 +1,78 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import VideoModal from '../components/VideoModal.astro';
+import { portfolioData } from '../data';
+
+const { sections, preloader, hero, homeAbout } = portfolioData;
+---
+
+<BaseLayout hideNavUntilWork={true}>
+  <!-- 1. Preloader -->
+  {sections.preloader && (
+    <div id="preloader" class="preloader">
+      <div class="preloader-stage">
+        {preloader.leftText && <span class="preloader-word preloader-left">{preloader.leftText}</span>}
+        <div class="preloader-frame" aria-hidden="true"></div>
+        {preloader.rightText && <span class="preloader-word preloader-right">{preloader.rightText}</span>}
+      </div>
+
+      {preloader.skipLabel && (
+        <button id="preloader-skip" type="button" class="preloader-skip">
+          {preloader.skipLabel}
+        </button>
+      )}
+    </div>
+  )}
+
+  <!-- 2. Hero (Full-screen Yellow, Giant PORTFOLIO) -->
+  {sections.hero && (
+    <section class="poster-hero">
+      {hero.heading && <h1 class="poster-hero-title">{hero.heading}</h1>}
+    </section>
+  )}
+
+  <!-- 3. Photo Wall (Populated from RTDB "content") -->
+  {sections.photoWall && (
+    <section class="photo-wall-section">
+      <div id="photo-wall-grid" class="photo-wall-grid"></div>
+    </section>
+  )}
+
+  <!-- 4. Black Work Blocks (Populated from RTDB "content") -->
+  {sections.workBlocks && (
+    <section id="work-blocks" class="work-blocks-section">
+      <div id="work-blocks-list" class="container"></div>
+    </section>
+  )}
+
+  <!-- 5. About (Yellow) -->
+  {sections.about && (
+    <section class="home-about-section">
+      <div class="container home-about-grid">
+        <div id="home-about-portrait" class="bw-portrait-box"></div>
+
+        <div class="home-about-content">
+          <div>
+            {homeAbout.name && <h2 class="home-about-name">{homeAbout.name}</h2>}
+            {homeAbout.role && <p class="home-about-role">{homeAbout.role}</p>}
+            {homeAbout.quote && <p class="home-about-quote">{homeAbout.quote}</p>}
+          </div>
+
+          {homeAbout.details.length > 0 && (
+            <div class="about-details-grid">
+              {homeAbout.details.map((detail) => (
+                <div class="about-detail-cell">
+                  {detail.label && <span class="about-detail-label">{detail.label}</span>}
+                  {detail.value && <span class="about-detail-value">{detail.value}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <VideoModal />
+</BaseLayout>
+
