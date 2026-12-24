@@ -35,7 +35,7 @@ interface AdminRecord {
   hash: string;
 }
 
-type MainNav = 'photos' | 'videos' | 'theme';
+type MainNav = 'photos' | 'videos' | 'theme' | 'account';
 type SubSection =
   | 'introPhotos'
   | 'photoWall'
@@ -47,7 +47,7 @@ type SubSection =
   | 'reels';
 
 const NAV_SUBSECTIONS: Record<
-  Exclude<MainNav, 'theme'>,
+  Exclude<MainNav, 'theme' | 'account'>,
   Array<{ id: SubSection; label: string; hint: string }>
 > = {
   photos: [
@@ -224,6 +224,7 @@ export async function initAdminPage(): Promise<void> {
 
   let state: ContentData = normalizeContent(null);
   let themeState: ThemeSettings = sanitizeTheme(DEFAULT_THEME);
+  let adminRecord: AdminRecord | null = null;
 
   const saveBtn = document.getElementById('admin-save-btn') as HTMLButtonElement;
 
@@ -840,6 +841,124 @@ export async function initAdminPage(): Promise<void> {
     bodyEl.appendChild(colorsDetails);
   };
 
+  const renderAccountSection = () => {
+    clearEl(editorHost);
+    sectionTitle.textContent = 'Admin Account';
+    sectionHint.textContent = 'Change your admin username or password.';
+
+    const panel = document.createElement('div');
+    panel.className = 'adm-panel';
+    panel.style.maxWidth = '28rem';
+
+    const statusMsg = document.createElement('div');
+    statusMsg.className = 'adm-banner hidden';
+    panel.appendChild(statusMsg);
+
+    const form = document.createElement('form');
+    form.className = 'adm-form';
+
+    const currentPwIn = document.createElement('input');
+    currentPwIn.type = 'password';
+    currentPwIn.className = 'adm-input';
+    currentPwIn.required = true;
+
+    const newUserIn = document.createElement('input');
+    newUserIn.type = 'text';
+    newUserIn.className = 'adm-input';
+    newUserIn.required = true;
+    newUserIn.value = adminRecord?.username || '';
+
+    const newPwIn = document.createElement('input');
+    newPwIn.type = 'password';
+    newPwIn.className = 'adm-input';
+    newPwIn.placeholder = 'Leave blank to keep current password';
+
+    const confirmPwIn = document.createElement('input');
+    confirmPwIn.type = 'password';
+    confirmPwIn.className = 'adm-input';
+    confirmPwIn.placeholder = 'Confirm new password';
+
+    const submitBtn = document.createElement('button');
+    submitBtn.type = 'submit';
+    submitBtn.className = 'adm-btn adm-btn-primary';
+    submitBtn.textContent = 'Update Login';
+
+    form.appendChild(makeField('Current Password', currentPwIn));
+    form.appendChild(makeField('New Username', newUserIn));
+    form.appendChild(makeField('New Password (min 6 characters)', newPwIn));
+    form.appendChild(makeField('Confirm New Password', confirmPwIn));
+    form.appendChild(submitBtn);
+
+    const showAccountMsg = (text: string, isError: boolean) => {
+      statusMsg.textContent = text;
+      statusMsg.classList.remove('hidden', 'adm-banner-err');
+      if (isError) {
+        statusMsg.classList.add('adm-banner-err');
+        statusMsg.style.background = '';
+        statusMsg.style.color = '';
+        statusMsg.style.border = '';
+      } else {
+        statusMsg.style.background = '#ECFDF5';
+        statusMsg.style.color = '#065F46';
+        statusMsg.style.border = '1px solid #A7F3D0';
+      }
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!adminRecord) return;
+
+      const currentPw = currentPwIn.value;
+      const newUsername = newUserIn.value.trim();
+      const newPw = newPwIn.value;
+      const confirmPw = confirmPwIn.value;
+
+      if (!newUsername) {
+        showAccountMsg('Username cannot be empty.', true);
+        return;
+      }
+
+      const currentHash = await hashPasswordPbkdf2(currentPw, adminRecord.salt);
+      if (currentHash !== adminRecord.hash) {
+        showAccountMsg('Current password is incorrect.', true);
+        return;
+      }
+
+      if (newPw) {
+        if (newPw.length < 6) {
+          showAccountMsg('New password must be at least 6 characters.', true);
+          return;
+        }
+        if (newPw !== confirmPw) {
+          showAccountMsg('New passwords do not match.', true);
+          return;
+        }
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Updating...';
+      try {
+        const salt = generateSaltHex();
+        const hash = await hashPasswordPbkdf2(newPw || currentPw, salt);
+        const updated: AdminRecord = { username: newUsername, salt, hash };
+        await set(ref(db, 'admin'), updated);
+        adminRecord = updated;
+        currentPwIn.value = '';
+        newPwIn.value = '';
+        confirmPwIn.value = '';
+        showAccountMsg('Admin username and password updated.', false);
+      } catch (err) {
+        showAccountMsg((err as Error).message || 'Could not update login.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Update Login';
+      }
+    });
+
+    panel.appendChild(form);
+    bodyEl.appendChild(panel);
+  };
+
   const renderSection = () => {
     clearEl(subtabsEl);
     clearEl(editorHost);
@@ -851,6 +970,11 @@ export async function initAdminPage(): Promise<void> {
 
     if (activeNav === 'theme') {
       renderThemeSection();
+      return;
+    }
+
+    if (activeNav === 'account') {
+      renderAccountSection();
       return;
     }
 
@@ -1208,7 +1332,6 @@ export async function initAdminPage(): Promise<void> {
     loginBox.classList.remove('hidden');
   });
 
-  let adminRecord: AdminRecord | null = null;
   try {
     const adminSnap = await get(ref(db, 'admin'));
     if (adminSnap.exists()) adminRecord = adminSnap.val() as AdminRecord;
@@ -1241,7 +1364,8 @@ export async function initAdminPage(): Promise<void> {
 
       const salt = generateSaltHex();
       const hash = await hashPasswordPbkdf2(password, salt);
-      await set(ref(db, 'admin'), { username, salt, hash });
+      adminRecord = { username, salt, hash };
+      await set(ref(db, 'admin'), adminRecord);
       sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
       authMsg.classList.add('hidden');
       await openManager();
