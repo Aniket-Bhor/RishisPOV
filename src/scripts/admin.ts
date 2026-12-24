@@ -68,6 +68,28 @@ async function hashPasswordPbkdf2(password: string, saltHex: string): Promise<st
   return toHex(new Uint8Array(bits));
 }
 
+function parseWhatsAppHref(href: string): { code: string; number: string } {
+  const match = href.match(/wa\.me\/(\d+)/i);
+  if (!match) return { code: '91', number: '' };
+  const digits = match[1];
+  if (digits.startsWith('91') && digits.length > 10) {
+    return { code: '91', number: digits.slice(2) };
+  }
+  return { code: '91', number: digits };
+}
+
+function buildWhatsAppHref(rawCode: string, rawNumber: string): { href: string; valid: boolean } {
+  const code = rawCode.replace(/\D/g, '');
+  let num = rawNumber.replace(/\D/g, '').replace(/^0+/, '');
+  if (!num) return { href: '', valid: false };
+
+  const full =
+    code && num.startsWith(code) && num.length - code.length >= 7 ? num : `${code}${num}`;
+
+  const valid = full.length >= 8 && full.length <= 15 && !/^0+$/.test(full);
+  return { href: valid ? `https://wa.me/${full}` : '', valid };
+}
+
 function isVideoPlatformUrl(url: string): boolean {
   if (!isValidHttpsUrl(url)) return false;
   try {
@@ -1815,11 +1837,78 @@ export async function initAdminPage(): Promise<void> {
           state.contact!.whatsappLabel = v;
         })
       );
-      cPanel.appendChild(
-        makeLinkField('WhatsApp Link', state.contact!.whatsappHref || '', (v) => {
-          state.contact!.whatsappHref = v;
-        })
-      );
+
+      // WhatsApp number (Country code + number + Test on WhatsApp)
+      const waParsed = parseWhatsAppHref(state.contact!.whatsappHref || '');
+      const waWrap = document.createElement('div');
+      waWrap.className = 'adm-field';
+      const waLabel = document.createElement('label');
+      waLabel.className = 'adm-label';
+      waLabel.textContent = 'WhatsApp number';
+      waWrap.appendChild(waLabel);
+
+      const waRow = document.createElement('div');
+      waRow.className = 'adm-row';
+
+      const codeIn = document.createElement('input');
+      codeIn.type = 'text';
+      codeIn.className = 'adm-input';
+      codeIn.style.maxWidth = '5.5rem';
+      codeIn.placeholder = '91';
+      codeIn.value = waParsed.code;
+      codeIn.setAttribute('aria-label', 'Country code');
+
+      const numIn = document.createElement('input');
+      numIn.type = 'tel';
+      numIn.className = 'adm-input';
+      numIn.placeholder = 'Phone number';
+      numIn.value = waParsed.number;
+      numIn.setAttribute('aria-label', 'WhatsApp phone number');
+
+      const testBtn = document.createElement('a');
+      testBtn.className = 'adm-btn';
+      testBtn.textContent = 'Test on WhatsApp';
+      testBtn.target = '_blank';
+      testBtn.rel = 'noopener noreferrer';
+
+      const waMsg = document.createElement('span');
+      waMsg.className = 'adm-hint';
+      waMsg.style.fontSize = '0.8rem';
+
+      const syncWhatsApp = (fromInput: boolean) => {
+        const { href, valid } = buildWhatsAppHref(codeIn.value, numIn.value);
+        if (valid) {
+          state.contact!.whatsappHref = href;
+          testBtn.href = href;
+          testBtn.style.pointerEvents = '';
+          testBtn.style.opacity = '';
+          waMsg.textContent = `Link ready: ${href}`;
+          waMsg.style.color = '';
+        } else {
+          if (fromInput && !numIn.value.replace(/\D/g, '')) {
+            state.contact!.whatsappHref = '';
+          }
+          testBtn.removeAttribute('href');
+          testBtn.style.pointerEvents = 'none';
+          testBtn.style.opacity = '0.5';
+          waMsg.textContent = numIn.value.trim()
+            ? 'Enter a valid phone number (8–15 digits).'
+            : 'Enter your country code and phone number.';
+          waMsg.style.color = numIn.value.trim() ? 'var(--adm-danger)' : '';
+        }
+        if (fromInput) markDirty();
+      };
+
+      codeIn.addEventListener('input', () => syncWhatsApp(true));
+      numIn.addEventListener('input', () => syncWhatsApp(true));
+      syncWhatsApp(false);
+
+      waRow.appendChild(codeIn);
+      waRow.appendChild(numIn);
+      waRow.appendChild(testBtn);
+      waWrap.appendChild(waRow);
+      waWrap.appendChild(waMsg);
+      cPanel.appendChild(waWrap);
       cPanel.appendChild(
         makeTextField('Instagram Button Text', state.contact!.instagramLabel || '', (v) => {
           state.contact!.instagramLabel = v;
