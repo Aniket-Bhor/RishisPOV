@@ -205,7 +205,6 @@ export const portfolioData: PortfolioData = {
       { label: "VIDEOS", href: "/videos" },
       { label: "EDITING", href: "/editing" },
       { label: "ABOUT", href: "/about" },
-      { label: "CONTACT", href: "/contact" },
     ],
   },
   hero: {
@@ -333,7 +332,7 @@ export const portfolioData: PortfolioData = {
     image: "",
     gradient: "linear-gradient(180deg, #4A4A4A 0%, #1F1F1F 60%, #0E0E0E 100%)",
     ctaLabel: "WORK TOGETHER",
-    ctaHref: "/contact",
+    ctaHref: "#site-footer",
   },
   services: {
     heading: "SERVICES",

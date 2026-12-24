@@ -1817,24 +1817,20 @@ export async function initAdminPage(): Promise<void> {
 
     if (section === 'contact') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Contact Page', state.visibility!.contact !== false, (v) => {
-          state.visibility!.contact = v;
+        makeVisibilityToggle('Footer', state.visibility!.footer !== false, (v) => {
+          state.visibility!.footer = v;
         })
       );
-      const cPanel = makePanelWithTitle('Text');
-      cPanel.appendChild(
-        makeTextField('Contact Heading', state.contact!.heading || '', (v) => {
-          state.contact!.heading = v;
+
+      const fPanel = makePanelWithTitle('Text');
+      fPanel.appendChild(
+        makeTextField('Footer Giant Heading', state.footer!.heading || '', (v) => {
+          state.footer!.heading = v;
         })
       );
-      cPanel.appendChild(
-        makeTextField('Contact Subtitle', state.contact!.subheading || '', (v) => {
-          state.contact!.subheading = v;
-        })
-      );
-      cPanel.appendChild(
-        makeTextField('WhatsApp Button Text', state.contact!.whatsappLabel || '', (v) => {
-          state.contact!.whatsappLabel = v;
+      fPanel.appendChild(
+        makeTextField('Copyright Line', state.footer!.copyright || '', (v) => {
+          state.footer!.copyright = v;
         })
       );
 
@@ -1875,10 +1871,21 @@ export async function initAdminPage(): Promise<void> {
       waMsg.className = 'adm-hint';
       waMsg.style.fontSize = '0.8rem';
 
+      const syncFooterCell = (matchRe: RegExp, newHref: string) => {
+        if (!newHref || !Array.isArray(state.footer?.cells)) return;
+        state.footer.cells.forEach((cell) => {
+          if (matchRe.test(cell.label) || matchRe.test(cell.href)) {
+            cell.href = newHref;
+            cell.external = true;
+          }
+        });
+      };
+
       const syncWhatsApp = (fromInput: boolean) => {
         const { href, valid } = buildWhatsAppHref(codeIn.value, numIn.value);
         if (valid) {
           state.contact!.whatsappHref = href;
+          syncFooterCell(/whatsapp|wa\.me/i, href);
           testBtn.href = href;
           testBtn.style.pointerEvents = '';
           testBtn.style.opacity = '';
@@ -1908,33 +1915,12 @@ export async function initAdminPage(): Promise<void> {
       waRow.appendChild(testBtn);
       waWrap.appendChild(waRow);
       waWrap.appendChild(waMsg);
-      cPanel.appendChild(waWrap);
-      cPanel.appendChild(
-        makeTextField('Instagram Button Text', state.contact!.instagramLabel || '', (v) => {
-          state.contact!.instagramLabel = v;
-        })
-      );
-      cPanel.appendChild(
+      fPanel.appendChild(waWrap);
+
+      fPanel.appendChild(
         makeLinkField('Instagram Link', state.contact!.instagramHref || '', (v) => {
           state.contact!.instagramHref = v;
-        })
-      );
-      bodyEl.appendChild(cPanel);
-
-      bodyEl.appendChild(
-        makeVisibilityToggle('Footer', state.visibility!.footer !== false, (v) => {
-          state.visibility!.footer = v;
-        })
-      );
-      const fPanel = makePanelWithTitle('Footer Text');
-      fPanel.appendChild(
-        makeTextField('Footer Giant Heading', state.footer!.heading || '', (v) => {
-          state.footer!.heading = v;
-        })
-      );
-      fPanel.appendChild(
-        makeTextField('Copyright Line', state.footer!.copyright || '', (v) => {
-          state.footer!.copyright = v;
+          syncFooterCell(/instagram/i, v);
         })
       );
       bodyEl.appendChild(fPanel);

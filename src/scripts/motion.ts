@@ -24,6 +24,16 @@ export function resumeSmoothScroll(): void {
   lenisInstance?.start();
 }
 
+export function scrollToTarget(selector: string): void {
+  const target = document.querySelector<HTMLElement>(selector);
+  if (!target) return;
+  if (lenisInstance && !prefersReducedMotion()) {
+    lenisInstance.scrollTo(target);
+  } else {
+    target.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }
+}
+
 export function destroyMotion(): void {
   if (workObserver) {
     workObserver.disconnect();

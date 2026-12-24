@@ -199,7 +199,7 @@ const validFooterCells = portfolioData.footer.cells.filter(
         markSiteNavigation,
         shouldSkipIntroOnSwap,
       } from '../scripts/intro';
-      import { destroyMotion, initMotion } from '../scripts/motion';
+      import { destroyMotion, initMotion, scrollToTarget } from '../scripts/motion';
       import { applyThemeToDocument, fetchThemeFromDb } from '../theme';
 
       function initMobileMenu() {
@@ -241,6 +241,14 @@ const validFooterCells = portfolioData.footer.cells.filter(
           );
           incomingPreloader?.classList.add('hidden');
         }
+      });
+
+      document.addEventListener('click', (e) => {
+        const target = e.target as HTMLElement | null;
+        const anchor = target?.closest<HTMLAnchorElement>('a[href="#site-footer"]');
+        if (!anchor) return;
+        e.preventDefault();
+        scrollToTarget('#site-footer');
       });
 
       document.addEventListener('astro:page-load', async () => {

@@ -527,7 +527,9 @@ function populateAboutAndServices(content: Partial<ContentData> | null): void {
     setTextOrHide('about-page-heading', about.pageHeading);
     setTextOrHide('about-page-subheading', about.pageSubheading);
     setTextOrHide('about-page-bio', about.bio);
-    setLinkOrHide('about-page-cta', about.ctaLabel, about.ctaHref);
+    const ctaHref =
+      about.ctaHref?.replace(/\/+$/, '') === '/contact' ? '#site-footer' : about.ctaHref;
+    setLinkOrHide('about-page-cta', about.ctaLabel, ctaHref);
 
     if (Array.isArray(about.details)) {
       const detailsWrap = document.getElementById('home-about-details');
@@ -608,24 +610,9 @@ function populateAboutAndServices(content: Partial<ContentData> | null): void {
 }
 
 function populateContactAndFooter(content: Partial<ContentData> | null): void {
-  const contactHeader = document.getElementById('contact-page-header');
-  const contactActions = document.getElementById('contact-page-actions');
-  if (content?.visibility?.contact === false) {
-    contactHeader?.classList.add('hidden');
-    contactActions?.classList.add('hidden');
-  }
-
   const c = content?.contact;
-  if (c) {
-    setTextOrHide('contact-page-heading', c.heading);
-    setTextOrHide('contact-page-subheading', c.subheading);
-    setLinkOrHide(
-      'contact-whatsapp-btn',
-      c.whatsappLabel,
-      normalizeWhatsAppHref(c.whatsappHref)
-    );
-    setLinkOrHide('contact-instagram-btn', c.instagramLabel, c.instagramHref);
-  }
+  const savedWa = normalizeWhatsAppHref(c?.whatsappHref);
+  const savedIg = c?.instagramHref && isValidHttpsUrl(c.instagramHref) ? c.instagramHref : '';
 
   const footer = document.getElementById('site-footer');
   if (content?.visibility?.footer === false) {
@@ -642,13 +629,24 @@ function populateContactAndFooter(content: Partial<ContentData> | null): void {
       if (grid) {
         clearElement(grid);
         f.cells
-          .filter((cell) => cell.label?.trim() && isSafeHref(cell.href))
+          .filter(
+            (cell) =>
+              cell.label?.trim() &&
+              isSafeHref(cell.href) &&
+              cell.href.replace(/\/+$/, '') !== '/contact'
+          )
           .forEach((cell) => {
-            const normalizedHref = normalizeWhatsAppHref(cell.href) || cell.href;
+            const isWa = /wa\.me|whatsapp/i.test(cell.href) || /whatsapp/i.test(cell.label);
+            const isIg = /instagram\.com/i.test(cell.href) || /instagram/i.test(cell.label);
+            let targetHref = cell.href;
+            if (isWa && savedWa) targetHref = savedWa;
+            else if (isIg && savedIg) targetHref = savedIg;
+            else targetHref = normalizeWhatsAppHref(cell.href) || cell.href;
+
             const a = document.createElement('a');
             a.className = 'footer-cell';
-            a.href = normalizedHref;
-            if (cell.external || normalizedHref.startsWith('https://')) {
+            a.href = targetHref;
+            if (cell.external || targetHref.startsWith('https://')) {
               a.target = '_blank';
               a.rel = 'noopener noreferrer';
             }
@@ -694,7 +692,12 @@ function populateNavbarAndHero(content: Partial<ContentData> | null): void {
         window.location.pathname === '/'
           ? '/'
           : window.location.pathname.replace(/\/+$/, '');
-      const valid = nav.links.filter((l) => l.label?.trim() && isSafeHref(l.href));
+      const valid = nav.links.filter(
+        (l) =>
+          l.label?.trim() &&
+          isSafeHref(l.href) &&
+          l.href.replace(/\/+$/, '') !== '/contact'
+      );
 
       const desktop = document.getElementById('nav-desktop-links');
       const mobile = document.getElementById('mobile-menu');

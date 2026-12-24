@@ -89,9 +89,9 @@ export const ADMIN_SECTIONS: AdminSectionMeta[] = [
   {
     slug: 'contact',
     group: 'INFO',
-    label: 'Contact & Footer',
-    title: 'Contact & Footer',
-    hint: 'Edit contact buttons, footer heading, and bottom links.',
+    label: 'Footer',
+    title: 'Footer',
+    hint: 'Edit footer heading, WhatsApp number, Instagram link, and bottom link cards.',
     hasSaveBar: true,
   },
   {
