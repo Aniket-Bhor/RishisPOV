@@ -10,8 +10,8 @@ const validFilters = photography.filters.filter((f) => f.trim().length > 0);
   <section class="page-band-yellow">
     <div class="container section-header-row">
       <div>
-        {photography.heading && <h1 class="page-title-lg">{photography.heading}</h1>}
-        {photography.subheading && <p class="page-subtitle">{photography.subheading}</p>}
+        {photography.heading && <h1 id="photo-page-heading" class="page-title-lg">{photography.heading}</h1>}
+        {photography.subheading && <p id="photo-page-subheading" class="page-subtitle">{photography.subheading}</p>}
       </div>
 
       {validFilters.length > 0 && (

@@ -8,19 +8,19 @@ const initialPos =
 ---
 
 <BaseLayout title={beforeAfter.pageTitle}>
-  <section class="page-band-yellow">
+  <section id="editing-page-header" class="page-band-yellow">
     <div class="container">
-      {beforeAfter.heading && <h1 class="page-title-lg">{beforeAfter.heading}</h1>}
-      {beforeAfter.subheading && <p class="page-subtitle">{beforeAfter.subheading}</p>}
+      {beforeAfter.heading && <h1 id="editing-page-heading" class="page-title-lg">{beforeAfter.heading}</h1>}
+      {beforeAfter.subheading && <p id="editing-page-subheading" class="page-subtitle">{beforeAfter.subheading}</p>}
     </div>
   </section>
 
-  <section class="page-band-black">
+  <section id="editing-slider-section" class="page-band-black">
     <div class="container">
       <div id="ba-slider" class="ba-slider" data-initial-pos={initialPos}>
         <div id="ba-after-layer" class="ba-layer"></div>
         {beforeAfter.afterLabel && (
-          <span class="ba-label ba-label-right">{beforeAfter.afterLabel}</span>
+          <span id="ba-after-label" class="ba-label ba-label-right">{beforeAfter.afterLabel}</span>
         )}
 
         <div
@@ -29,7 +29,7 @@ const initialPos =
           style={`clip-path: inset(0 ${100 - initialPos}% 0 0);`}
         ></div>
         {beforeAfter.beforeLabel && (
-          <span class="ba-label ba-label-left">{beforeAfter.beforeLabel}</span>
+          <span id="ba-before-label" class="ba-label ba-label-left">{beforeAfter.beforeLabel}</span>
         )}
 
         <div id="ba-divider" class="ba-divider" style={`left: ${initialPos}%;`}>

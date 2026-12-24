@@ -8,19 +8,20 @@ const hasInstagram = contact.instagram.label.trim().length > 0 && contact.instag
 ---
 
 <BaseLayout title={contact.pageTitle}>
-  <section class="page-band-yellow">
+  <section id="contact-page-header" class="page-band-yellow">
     <div class="container">
-      {contact.heading && <h1 class="page-title-lg">{contact.heading}</h1>}
-      {contact.subheading && <p class="page-subtitle">{contact.subheading}</p>}
+      {contact.heading && <h1 id="contact-page-heading" class="page-title-lg">{contact.heading}</h1>}
+      {contact.subheading && <p id="contact-page-subheading" class="page-subtitle">{contact.subheading}</p>}
     </div>
   </section>
 
-  <section class="page-band-black">
+  <section id="contact-page-actions" class="page-band-black">
     <div class="container">
       {(hasWhatsapp || hasInstagram) && (
         <div class="contact-actions">
           {hasWhatsapp && (
             <a
+              id="contact-whatsapp-btn"
               href={contact.whatsapp.href}
               target="_blank"
               rel="noopener noreferrer"
@@ -31,6 +32,7 @@ const hasInstagram = contact.instagram.label.trim().length > 0 && contact.instag
           )}
           {hasInstagram && (
             <a
+              id="contact-instagram-btn"
               href={contact.instagram.href}
               target="_blank"
               rel="noopener noreferrer"

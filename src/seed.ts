@@ -31,6 +31,30 @@ export interface SeedWorkBlock {
   hidden?: boolean;
 }
 
+export interface ServiceItemData {
+  id: string;
+  title: string;
+  description: string;
+  hidden?: boolean;
+}
+
+export interface FooterCellData {
+  label: string;
+  sublabel: string;
+  href: string;
+  external?: boolean;
+}
+
+export interface NavLinkData {
+  label: string;
+  href: string;
+}
+
+export interface AboutDetailData {
+  label: string;
+  value: string;
+}
+
 export interface ContentData {
   introPhotos: SeedMediaItem[];
   photoWall: SeedMediaItem[];
@@ -46,6 +70,82 @@ export interface ContentData {
   about: {
     portraitImage: string;
     hidden?: boolean;
+    name?: string;
+    role?: string;
+    quote?: string;
+    details?: AboutDetailData[];
+    pageHeading?: string;
+    pageSubheading?: string;
+    bio?: string;
+    ctaLabel?: string;
+    ctaHref?: string;
+  };
+  visibility?: {
+    intro?: boolean;
+    hero?: boolean;
+    photoWall?: boolean;
+    showreel?: boolean;
+    videos?: boolean;
+    reels?: boolean;
+    beforeAfter?: boolean;
+    about?: boolean;
+    services?: boolean;
+    contact?: boolean;
+    footer?: boolean;
+    navbar?: boolean;
+  };
+  intro?: {
+    leftText?: string;
+    rightText?: string;
+    skipLabel?: string;
+  };
+  hero?: {
+    heading?: string;
+  };
+  services?: {
+    heading?: string;
+    subheading?: string;
+    items?: ServiceItemData[];
+  };
+  contact?: {
+    pageTitle?: string;
+    heading?: string;
+    subheading?: string;
+    whatsappLabel?: string;
+    whatsappHref?: string;
+    instagramLabel?: string;
+    instagramHref?: string;
+  };
+  footer?: {
+    heading?: string;
+    copyright?: string;
+    cells?: FooterCellData[];
+  };
+  navbar?: {
+    brandName?: string;
+    links?: NavLinkData[];
+  };
+  pages?: {
+    photography?: {
+      pageTitle?: string;
+      heading?: string;
+      subheading?: string;
+      filters?: string[];
+    };
+    videos?: {
+      pageTitle?: string;
+      heading?: string;
+      subheading?: string;
+      reelsHeading?: string;
+      reelsSubheading?: string;
+    };
+    editing?: {
+      pageTitle?: string;
+      heading?: string;
+      subheading?: string;
+      beforeLabel?: string;
+      afterLabel?: string;
+    };
   };
 }
 

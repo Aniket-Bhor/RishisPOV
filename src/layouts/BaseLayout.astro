@@ -61,13 +61,13 @@ const validFooterCells = portfolioData.footer.cells.filter(
     >
       <div class="container nav-bar">
         {portfolioData.brand.name && (
-          <a href="/" class="nav-brand">
+          <a id="nav-brand-link" href="/" class="nav-brand">
             {portfolioData.brand.name}
           </a>
         )}
 
         {validNavLinks.length > 0 && (
-          <nav class="nav-links" aria-label="Primary">
+          <nav id="nav-desktop-links" class="nav-links" aria-label="Primary">
             {validNavLinks.map((link) => {
               const isActive = currentPath === normalizePath(link.href);
               return (
@@ -141,17 +141,17 @@ const validFooterCells = portfolioData.footer.cells.filter(
     </main>
 
     {portfolioData.sections.footer && (
-      <footer class="site-footer">
+      <footer id="site-footer" class="site-footer">
         {portfolioData.footer.heading && (
           <div class="footer-top">
             <div class="container">
-              <h2 class="footer-huge">{portfolioData.footer.heading}</h2>
+              <h2 id="footer-heading" class="footer-huge">{portfolioData.footer.heading}</h2>
             </div>
           </div>
         )}
 
         {validFooterCells.length > 0 && (
-          <div class="footer-cells-grid">
+          <div id="footer-cells-grid" class="footer-cells-grid">
             {validFooterCells.map((cell) => (
               <a
                 href={cell.href}
@@ -181,7 +181,7 @@ const validFooterCells = portfolioData.footer.cells.filter(
 
         {portfolioData.footer.copyright && (
           <div class="container footer-bottom">
-            <span>{portfolioData.footer.copyright}</span>
+            <span id="footer-copyright">{portfolioData.footer.copyright}</span>
           </div>
         )}
       </footer>

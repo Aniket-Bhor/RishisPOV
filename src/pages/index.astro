@@ -26,14 +26,14 @@ const { sections, preloader, hero, homeAbout } = portfolioData;
 
   <!-- 2. Hero (Full-screen Yellow, Giant PORTFOLIO) -->
   {sections.hero && (
-    <section class="poster-hero">
-      {hero.heading && <h1 class="poster-hero-title">{hero.heading}</h1>}
+    <section id="hero-section" class="poster-hero">
+      {hero.heading && <h1 id="hero-heading" class="poster-hero-title">{hero.heading}</h1>}
     </section>
   )}
 
   <!-- 3. Photo Wall (Populated from RTDB "content") -->
   {sections.photoWall && (
-    <section class="photo-wall-section">
+    <section id="photo-wall-section" class="photo-wall-section">
       <div id="photo-wall-grid" class="photo-wall-grid"></div>
     </section>
   )}
@@ -47,19 +47,19 @@ const { sections, preloader, hero, homeAbout } = portfolioData;
 
   <!-- 5. About (Yellow) -->
   {sections.about && (
-    <section class="home-about-section">
+    <section id="home-about-section" class="home-about-section">
       <div class="container home-about-grid">
         <div id="home-about-portrait" class="bw-portrait-box"></div>
 
         <div class="home-about-content">
           <div>
-            {homeAbout.name && <h2 class="home-about-name">{homeAbout.name}</h2>}
-            {homeAbout.role && <p class="home-about-role">{homeAbout.role}</p>}
-            {homeAbout.quote && <p class="home-about-quote">{homeAbout.quote}</p>}
+            {homeAbout.name && <h2 id="home-about-name" class="home-about-name">{homeAbout.name}</h2>}
+            {homeAbout.role && <p id="home-about-role" class="home-about-role">{homeAbout.role}</p>}
+            {homeAbout.quote && <p id="home-about-quote" class="home-about-quote">{homeAbout.quote}</p>}
           </div>
 
           {homeAbout.details.length > 0 && (
-            <div class="about-details-grid">
+            <div id="home-about-details" class="about-details-grid">
               {homeAbout.details.map((detail) => (
                 <div class="about-detail-cell">
                   {detail.label && <span class="about-detail-label">{detail.label}</span>}

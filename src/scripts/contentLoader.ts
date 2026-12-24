@@ -14,6 +14,14 @@ export function isValidHttpsUrl(value: unknown): value is string {
   }
 }
 
+export function isSafeHref(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return true;
+  return isValidHttpsUrl(trimmed);
+}
+
 export async function fetchContentFromDb(): Promise<Partial<ContentData> | null> {
   try {
     const snap = await get(ref(db, 'content'));
@@ -32,6 +40,34 @@ function clearElement(el: Element | null): void {
   }
 }
 
+function setTextOrHide(id: string, value: unknown): void {
+  const el = document.getElementById(id);
+  if (!el || value === undefined) return;
+  const str = typeof value === 'string' ? value.trim() : '';
+  if (str) {
+    el.textContent = str;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function setLinkOrHide(id: string, label: unknown, href: unknown): void {
+  const el = document.getElementById(id) as HTMLAnchorElement | null;
+  if (!el || (label === undefined && href === undefined)) return;
+  const labelStr = typeof label === 'string' ? label.trim() : el.textContent?.trim() || '';
+  const hrefStr = typeof href === 'string' ? href.trim() : el.getAttribute('href') || '';
+  if (labelStr && isSafeHref(hrefStr)) {
+    el.textContent = labelStr;
+    el.setAttribute('href', hrefStr);
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
 function createPlaySvg(size: number): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('width', String(size));
@@ -44,7 +80,47 @@ function createPlaySvg(size: number): SVGSVGElement {
   return svg;
 }
 
+function createArrowSvg(): SVGSVGElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '24');
+  svg.setAttribute('height', '24');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('stroke-linecap', 'square');
+  path.setAttribute('d', 'M7 17L17 7M9 7h8v8');
+  svg.appendChild(path);
+  return svg;
+}
+
 export function populateIntroFromContent(content: Partial<ContentData> | null): void {
+  const preloader = document.getElementById('preloader');
+  if (preloader && content?.visibility?.intro === false) {
+    preloader.classList.add('hidden');
+  }
+
+  if (content?.intro) {
+    const leftEl = preloader?.querySelector('.preloader-left');
+    const rightEl = preloader?.querySelector('.preloader-right');
+    const skipEl = document.getElementById('preloader-skip');
+
+    if (leftEl && content.intro.leftText !== undefined) {
+      leftEl.textContent = content.intro.leftText;
+      leftEl.classList.toggle('hidden', !content.intro.leftText.trim());
+    }
+    if (rightEl && content.intro.rightText !== undefined) {
+      rightEl.textContent = content.intro.rightText;
+      rightEl.classList.toggle('hidden', !content.intro.rightText.trim());
+    }
+    if (skipEl && content.intro.skipLabel !== undefined) {
+      skipEl.textContent = content.intro.skipLabel;
+      skipEl.classList.toggle('hidden', !content.intro.skipLabel.trim());
+    }
+  }
+
   const frameBox = document.querySelector<HTMLElement>('#preloader .preloader-frame');
   if (!frameBox) return;
   clearElement(frameBox);
@@ -69,11 +145,15 @@ function populatePhotoWall(content: Partial<ContentData> | null): void {
   if (!grid) return;
   clearElement(grid);
 
+  const section = document.getElementById('photo-wall-section');
+  if (content?.visibility?.photoWall === false) {
+    section?.classList.add('hidden');
+    return;
+  }
+
   const items = Array.isArray(content?.photoWall) ? content.photoWall : [];
   const visible = items.filter((item) => !item?.hidden && isValidHttpsUrl(item?.image));
-
-  const section = grid.closest('section');
-  if (section) section.classList.toggle('hidden', visible.length === 0);
+  section?.classList.toggle('hidden', visible.length === 0);
 
   visible.forEach((item) => {
     const cell = document.createElement('div');
@@ -93,11 +173,15 @@ function populateWorkBlocks(content: Partial<ContentData> | null): void {
   if (!container) return;
   clearElement(container);
 
+  const section = document.getElementById('work-blocks');
+  if (content?.visibility?.showreel === false) {
+    section?.classList.add('hidden');
+    return;
+  }
+
   const items = Array.isArray(content?.workBlocks) ? content.workBlocks : [];
   const visible = items.filter((b: SeedWorkBlock) => !b?.hidden);
-
-  const section = container.closest('section');
-  if (section) section.classList.toggle('hidden', visible.length === 0);
+  section?.classList.toggle('hidden', visible.length === 0);
 
   visible.forEach((block) => {
     const blockEl = document.createElement('div');
@@ -112,7 +196,7 @@ function populateWorkBlocks(content: Partial<ContentData> | null): void {
       h2.textContent = block.title;
       header.appendChild(h2);
     }
-    if (block.viewMoreLabel && block.viewMoreHref) {
+    if (block.viewMoreLabel && isSafeHref(block.viewMoreHref)) {
       const a = document.createElement('a');
       a.className = 'work-view-more';
       a.href = block.viewMoreHref;
@@ -130,7 +214,9 @@ function populateWorkBlocks(content: Partial<ContentData> | null): void {
       cardEl.setAttribute('data-video-title', block.cardTitle || '');
       cardEl.setAttribute('data-video-vertical', block.isVertical ? 'true' : 'false');
     } else {
-      (cardEl as HTMLAnchorElement).href = block.viewMoreHref || '/editing';
+      (cardEl as HTMLAnchorElement).href = isSafeHref(block.viewMoreHref)
+        ? block.viewMoreHref
+        : '/editing';
     }
 
     const mediaWrap = document.createElement('div');
@@ -176,6 +262,12 @@ function populateWorkBlocks(content: Partial<ContentData> | null): void {
 }
 
 function populatePhotography(content: Partial<ContentData> | null): void {
+  const photoCfg = content?.pages?.photography;
+  if (photoCfg) {
+    setTextOrHide('photo-page-heading', photoCfg.heading);
+    setTextOrHide('photo-page-subheading', photoCfg.subheading);
+  }
+
   const grid = document.getElementById('photo-grid');
   if (!grid) return;
   clearElement(grid);
@@ -229,6 +321,21 @@ function populatePhotography(content: Partial<ContentData> | null): void {
 }
 
 function populateVideosAndReels(content: Partial<ContentData> | null): void {
+  const vidCfg = content?.pages?.videos;
+  if (vidCfg) {
+    setTextOrHide('videos-page-heading', vidCfg.heading);
+    setTextOrHide('videos-page-subheading', vidCfg.subheading);
+    setTextOrHide('reels-page-heading', vidCfg.reelsHeading);
+    setTextOrHide('reels-page-subheading', vidCfg.reelsSubheading);
+  }
+
+  const videosSection = document.getElementById('videos-grid-section');
+  const videosHeader = document.getElementById('videos-page-section');
+  if (content?.visibility?.videos === false) {
+    videosSection?.classList.add('hidden');
+    videosHeader?.classList.add('hidden');
+  }
+
   const videosGrid = document.getElementById('videos-grid');
   if (videosGrid) {
     clearElement(videosGrid);
@@ -287,6 +394,11 @@ function populateVideosAndReels(content: Partial<ContentData> | null): void {
       });
   }
 
+  const reelsSection = document.getElementById('reels');
+  if (content?.visibility?.reels === false) {
+    reelsSection?.classList.add('hidden');
+  }
+
   const reelsRow = document.getElementById('reels-row');
   if (reelsRow) {
     clearElement(reelsRow);
@@ -339,6 +451,19 @@ function populateVideosAndReels(content: Partial<ContentData> | null): void {
 }
 
 function populateBeforeAfter(content: Partial<ContentData> | null): void {
+  const editCfg = content?.pages?.editing;
+  if (editCfg) {
+    setTextOrHide('editing-page-heading', editCfg.heading);
+    setTextOrHide('editing-page-subheading', editCfg.subheading);
+    setTextOrHide('ba-before-label', editCfg.beforeLabel);
+    setTextOrHide('ba-after-label', editCfg.afterLabel);
+  }
+
+  const sliderSection = document.getElementById('editing-slider-section');
+  if (content?.visibility?.beforeAfter === false || content?.beforeAfter?.hidden) {
+    sliderSection?.classList.add('hidden');
+  }
+
   const beforeWrap = document.getElementById('ba-before-layer');
   const afterWrap = document.getElementById('ba-after-layer');
   if (!beforeWrap || !afterWrap) return;
@@ -365,12 +490,54 @@ function populateBeforeAfter(content: Partial<ContentData> | null): void {
   }
 }
 
-function populateAboutPortraits(content: Partial<ContentData> | null): void {
+function populateAboutAndServices(content: Partial<ContentData> | null): void {
+  const homeAboutSection = document.getElementById('home-about-section');
+  const aboutPageSection = document.getElementById('about-page-section');
+  if (content?.visibility?.about === false) {
+    homeAboutSection?.classList.add('hidden');
+    aboutPageSection?.classList.add('hidden');
+  }
+
+  const about = content?.about;
+  if (about) {
+    setTextOrHide('home-about-name', about.name);
+    setTextOrHide('home-about-role', about.role);
+    setTextOrHide('home-about-quote', about.quote);
+    setTextOrHide('about-page-heading', about.pageHeading);
+    setTextOrHide('about-page-subheading', about.pageSubheading);
+    setTextOrHide('about-page-bio', about.bio);
+    setLinkOrHide('about-page-cta', about.ctaLabel, about.ctaHref);
+
+    if (Array.isArray(about.details)) {
+      const detailsWrap = document.getElementById('home-about-details');
+      if (detailsWrap) {
+        clearElement(detailsWrap);
+        about.details.forEach((d) => {
+          if (!d.label && !d.value) return;
+          const cell = document.createElement('div');
+          cell.className = 'about-detail-cell';
+          if (d.label) {
+            const lbl = document.createElement('span');
+            lbl.className = 'about-detail-label';
+            lbl.textContent = d.label;
+            cell.appendChild(lbl);
+          }
+          if (d.value) {
+            const val = document.createElement('span');
+            val.className = 'about-detail-value';
+            val.textContent = d.value;
+            cell.appendChild(val);
+          }
+          detailsWrap.appendChild(cell);
+        });
+      }
+    }
+  }
+
   const targets = [
     document.getElementById('home-about-portrait'),
     document.getElementById('about-page-portrait'),
   ];
-  const about = content?.about;
   targets.forEach((box) => {
     if (!box) return;
     clearElement(box);
@@ -381,14 +548,166 @@ function populateAboutPortraits(content: Partial<ContentData> | null): void {
     img.loading = 'lazy';
     box.appendChild(img);
   });
+
+  // Services
+  const servicesSection = document.getElementById('services-page-section');
+  if (content?.visibility?.services === false) {
+    servicesSection?.classList.add('hidden');
+  }
+  const services = content?.services;
+  if (services) {
+    setTextOrHide('services-page-heading', services.heading);
+    setTextOrHide('services-page-subheading', services.subheading);
+    if (Array.isArray(services.items)) {
+      const grid = document.getElementById('services-grid');
+      if (grid) {
+        clearElement(grid);
+        services.items
+          .filter((item) => !item.hidden && (item.title || item.description))
+          .forEach((item) => {
+            const card = document.createElement('article');
+            card.className = 'service-card';
+            if (item.title) {
+              const h3 = document.createElement('h3');
+              h3.className = 'service-title';
+              h3.textContent = item.title;
+              card.appendChild(h3);
+            }
+            if (item.description) {
+              const p = document.createElement('p');
+              p.className = 'service-desc';
+              p.textContent = item.description;
+              card.appendChild(p);
+            }
+            grid.appendChild(card);
+          });
+      }
+    }
+  }
+}
+
+function populateContactAndFooter(content: Partial<ContentData> | null): void {
+  const contactHeader = document.getElementById('contact-page-header');
+  const contactActions = document.getElementById('contact-page-actions');
+  if (content?.visibility?.contact === false) {
+    contactHeader?.classList.add('hidden');
+    contactActions?.classList.add('hidden');
+  }
+
+  const c = content?.contact;
+  if (c) {
+    setTextOrHide('contact-page-heading', c.heading);
+    setTextOrHide('contact-page-subheading', c.subheading);
+    setLinkOrHide('contact-whatsapp-btn', c.whatsappLabel, c.whatsappHref);
+    setLinkOrHide('contact-instagram-btn', c.instagramLabel, c.instagramHref);
+  }
+
+  const footer = document.getElementById('site-footer');
+  if (content?.visibility?.footer === false) {
+    footer?.classList.add('hidden');
+    return;
+  }
+
+  const f = content?.footer;
+  if (f) {
+    setTextOrHide('footer-heading', f.heading);
+    setTextOrHide('footer-copyright', f.copyright);
+    if (Array.isArray(f.cells)) {
+      const grid = document.getElementById('footer-cells-grid');
+      if (grid) {
+        clearElement(grid);
+        f.cells
+          .filter((cell) => cell.label?.trim() && isSafeHref(cell.href))
+          .forEach((cell) => {
+            const a = document.createElement('a');
+            a.className = 'footer-cell';
+            a.href = cell.href;
+            if (cell.external || cell.href.startsWith('https://')) {
+              a.target = '_blank';
+              a.rel = 'noopener noreferrer';
+            }
+            const inner = document.createElement('div');
+            if (cell.sublabel) {
+              const sub = document.createElement('span');
+              sub.className = 'footer-cell-sub';
+              sub.textContent = cell.sublabel;
+              inner.appendChild(sub);
+            }
+            const lbl = document.createElement('span');
+            lbl.className = 'footer-cell-label';
+            lbl.textContent = cell.label;
+            inner.appendChild(lbl);
+            a.appendChild(inner);
+            a.appendChild(createArrowSvg());
+            grid.appendChild(a);
+          });
+      }
+    }
+  }
+}
+
+function populateNavbarAndHero(content: Partial<ContentData> | null): void {
+  const heroSection = document.getElementById('hero-section');
+  if (content?.visibility?.hero === false) {
+    heroSection?.classList.add('hidden');
+  }
+  if (content?.hero?.heading !== undefined) {
+    setTextOrHide('hero-heading', content.hero.heading);
+  }
+
+  const header = document.getElementById('site-header');
+  if (content?.visibility?.navbar === false) {
+    header?.classList.add('hidden');
+  }
+
+  const nav = content?.navbar;
+  if (nav) {
+    setTextOrHide('nav-brand-link', nav.brandName);
+    if (Array.isArray(nav.links)) {
+      const currentPath =
+        window.location.pathname === '/'
+          ? '/'
+          : window.location.pathname.replace(/\/+$/, '');
+      const valid = nav.links.filter((l) => l.label?.trim() && isSafeHref(l.href));
+
+      const desktop = document.getElementById('nav-desktop-links');
+      const mobile = document.getElementById('mobile-menu');
+      if (desktop) {
+        clearElement(desktop);
+        valid.forEach((l) => {
+          const norm = l.href === '/' ? '/' : l.href.replace(/\/+$/, '');
+          const a = document.createElement('a');
+          a.href = l.href;
+          a.textContent = l.label;
+          a.className = `nav-link${currentPath === norm ? ' active' : ''}`;
+          if (currentPath === norm) a.setAttribute('aria-current', 'page');
+          desktop.appendChild(a);
+        });
+      }
+      if (mobile) {
+        clearElement(mobile);
+        valid.forEach((l) => {
+          const norm = l.href === '/' ? '/' : l.href.replace(/\/+$/, '');
+          const a = document.createElement('a');
+          a.href = l.href;
+          a.textContent = l.label;
+          a.className = `mobile-nav-link${currentPath === norm ? ' active' : ''}`;
+          if (currentPath === norm) a.setAttribute('aria-current', 'page');
+          mobile.appendChild(a);
+        });
+      }
+    }
+  }
 }
 
 export function populatePageFromContent(content: Partial<ContentData> | null): void {
+  populateNavbarAndHero(content);
   populatePhotoWall(content);
   populateWorkBlocks(content);
   populatePhotography(content);
   populateVideosAndReels(content);
   populateBeforeAfter(content);
-  populateAboutPortraits(content);
+  populateAboutAndServices(content);
+  populateContactAndFooter(content);
   document.dispatchEvent(new CustomEvent('rishi:content-loaded'));
 }

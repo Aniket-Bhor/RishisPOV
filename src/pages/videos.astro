@@ -7,14 +7,14 @@ const { videos, reels } = portfolioData;
 ---
 
 <BaseLayout title={videos.pageTitle}>
-  <section class="page-band-yellow">
+  <section id="videos-page-section" class="page-band-yellow">
     <div class="container">
-      {videos.heading && <h1 class="page-title-lg">{videos.heading}</h1>}
-      {videos.subheading && <p class="page-subtitle">{videos.subheading}</p>}
+      {videos.heading && <h1 id="videos-page-heading" class="page-title-lg">{videos.heading}</h1>}
+      {videos.subheading && <p id="videos-page-subheading" class="page-subtitle">{videos.subheading}</p>}
     </div>
   </section>
 
-  <section class="page-band-black">
+  <section id="videos-grid-section" class="page-band-black">
     <div class="container">
       <div id="videos-grid" class="videos-grid"></div>
     </div>
@@ -22,8 +22,8 @@ const { videos, reels } = portfolioData;
 
   <section id="reels" class="page-band-cream">
     <div class="container">
-      {reels.heading && <h2 class="page-title-lg">{reels.heading}</h2>}
-      {reels.subheading && <p class="page-subtitle">{reels.subheading}</p>}
+      {reels.heading && <h2 id="reels-page-heading" class="page-title-lg">{reels.heading}</h2>}
+      {reels.subheading && <p id="reels-page-subheading" class="page-subtitle">{reels.subheading}</p>}
       <div id="reels-row" class="reels-row"></div>
     </div>
   </section>
