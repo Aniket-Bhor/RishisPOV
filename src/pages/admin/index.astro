@@ -1,0 +1,25 @@
+---
+import { ADMIN_SECTIONS } from '../../adminConfig';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+---
+
+<AdminLayout
+  title="Dashboard"
+  hint="Pick any part of your website below to edit its text, photos, videos, or look."
+  section="dashboard"
+  showSaveBar={false}
+  showLoadSample={true}
+>
+  <div class="adm-dash-grid">
+    {ADMIN_SECTIONS.map((sec) => (
+      <a href={`/admin/${sec.slug}`} class="adm-dash-card">
+        <div>
+          <span class="adm-dash-group">{sec.group}</span>
+          <h2 class="adm-dash-title">{sec.label}</h2>
+          <p class="adm-dash-desc">{sec.hint}</p>
+        </div>
+        <span class="adm-label" style="color: var(--adm-accent);">Open →</span>
+      </a>
+    ))}
+  </div>
+</AdminLayout>

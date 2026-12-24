@@ -1,0 +1,24 @@
+---
+import { ADMIN_SECTIONS, type AdminSectionMeta } from '../../adminConfig';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+
+export function getStaticPaths() {
+  return ADMIN_SECTIONS.map((sec) => ({
+    params: { section: sec.slug },
+    props: { meta: sec },
+  }));
+}
+
+interface Props {
+  meta: AdminSectionMeta;
+}
+
+const { meta } = Astro.props;
+---
+
+<AdminLayout
+  title={meta.title}
+  hint={meta.hint}
+  section={meta.slug}
+  showSaveBar={meta.hasSaveBar}
+/>

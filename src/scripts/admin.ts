@@ -1,4 +1,5 @@
 import { get, ref, set, update } from 'firebase/database';
+import type { AdminSectionSlug } from '../adminConfig';
 import { portfolioData } from '../data';
 import { db } from '../firebase';
 import {
@@ -40,52 +41,7 @@ interface AdminRecord {
   hash: string;
 }
 
-type MainNav =
-  | 'intro'
-  | 'hero'
-  | 'photoWall'
-  | 'showreel'
-  | 'videos'
-  | 'reels'
-  | 'beforeAfter'
-  | 'about'
-  | 'contact'
-  | 'navbar'
-  | 'theme'
-  | 'account';
-
-const SECTION_META: Record<MainNav, { title: string; hint: string }> = {
-  intro: { title: 'Intro', hint: 'Edit the opening text, Skip button, and flashing photos.' },
-  hero: { title: 'Hero', hint: 'Edit the main yellow Hero title.' },
-  photoWall: {
-    title: 'Photo Wall & Gallery',
-    hint: 'Manage the home photo wall and Photography page gallery.',
-  },
-  showreel: {
-    title: 'Showreel & Highlights',
-    hint: 'Manage the stacked highlight cards on the home page.',
-  },
-  videos: { title: 'Full Videos', hint: 'Manage long-form YouTube, Vimeo, or uploaded films.' },
-  reels: { title: 'Short Reels', hint: 'Manage vertical 9:16 videos on the Videos page.' },
-  beforeAfter: { title: 'Before / After', hint: 'Manage the raw and edited comparison slider.' },
-  about: {
-    title: 'About and Services',
-    hint: 'Edit your bio, portrait, details grid, and service cards.',
-  },
-  contact: {
-    title: 'Contact and Footer',
-    hint: 'Edit contact buttons, footer heading, and footer link cells.',
-  },
-  navbar: {
-    title: 'Navbar and Pages',
-    hint: 'Edit navbar links and headings for Photography, Videos, and Editing pages.',
-  },
-  theme: {
-    title: 'Site Theme',
-    hint: 'Choose a preset or customize colors and fonts for your public site.',
-  },
-  account: { title: 'Admin Account', hint: 'Change your admin username or password.' },
-};
+type PageSection = 'dashboard' | AdminSectionSlug;
 
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes)
@@ -169,7 +125,7 @@ function uploadVideoToCloudinary(
       try {
         const data = JSON.parse(xhr.responseText) as { secure_url?: string };
         if (!isValidHttpsUrl(data.secure_url)) {
-          reject(new Error('Invalid video URL returned'));
+          reject(new Error('Invalid video link returned'));
           return;
         }
         resolve({
@@ -197,7 +153,7 @@ async function uploadToCloudinary(file: File): Promise<string> {
   );
   if (!res.ok) throw new Error('Upload failed');
   const data = (await res.json()) as { secure_url?: string };
-  if (!isValidHttpsUrl(data.secure_url)) throw new Error('Invalid image URL returned');
+  if (!isValidHttpsUrl(data.secure_url)) throw new Error('Invalid image link returned');
   return data.secure_url;
 }
 
@@ -313,21 +269,20 @@ export async function initAdminPage(): Promise<void> {
   if (!root || root.dataset.bound === 'true') return;
   root.dataset.bound = 'true';
 
+  const section = (root.dataset.adminSection || 'dashboard') as PageSection;
+
   const authWrap = document.getElementById('admin-auth-wrap')!;
   const setupBox = document.getElementById('admin-setup-box')!;
   const loginBox = document.getElementById('admin-login-box')!;
   const managerBox = document.getElementById('admin-manager-box')!;
   const authMsg = document.getElementById('admin-auth-msg')!;
 
-  const sectionTitle = document.getElementById('admin-section-title')!;
-  const sectionHint = document.getElementById('admin-section-hint')!;
   const subtabsEl = document.getElementById('admin-subtabs')!;
   const editorHost = document.getElementById('admin-editor-host')!;
   const bodyEl = document.getElementById('admin-section-body')!;
-  const saveStatus = document.getElementById('admin-save-status')!;
-  const saveBtn = document.getElementById('admin-save-btn') as HTMLButtonElement;
+  const saveStatus = document.getElementById('admin-save-status') as HTMLElement | null;
+  const saveBtn = document.getElementById('admin-save-btn') as HTMLButtonElement | null;
 
-  let activeNav: MainNav = 'intro';
   let photoSub: 'photoWall' | 'photography' = 'photoWall';
   let editingIndex: number | null = null;
   let contentDirty = false;
@@ -338,11 +293,44 @@ export async function initAdminPage(): Promise<void> {
   let themeState: ThemeSettings = sanitizeTheme(DEFAULT_THEME);
   let adminRecord: AdminRecord | null = null;
 
+  // Mobile drawer
+  const sidebar = document.getElementById('adm-sidebar');
+  const backdrop = document.getElementById('adm-backdrop');
+  const openMenuBtn = document.getElementById('adm-open-menu');
+  const closeMenuBtn = document.getElementById('adm-close-menu');
+
+  const setDrawerOpen = (open: boolean) => {
+    sidebar?.classList.toggle('open', open);
+    backdrop?.classList.toggle('open', open);
+  };
+  openMenuBtn?.addEventListener('click', () => setDrawerOpen(true));
+  closeMenuBtn?.addEventListener('click', () => setDrawerOpen(false));
+  backdrop?.addEventListener('click', () => setDrawerOpen(false));
+
+  // Warn before leaving page with unsaved changes
+  window.addEventListener('beforeunload', (e) => {
+    if (contentDirty || themeDirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!contentDirty && !themeDirty) return;
+    const target = e.target as HTMLElement | null;
+    const link = target?.closest<HTMLAnchorElement>('a[href]');
+    if (!link) return;
+    if (!window.confirm('You have unsaved changes. Leave this page without saving?')) {
+      e.preventDefault();
+    }
+  });
+
   const updateSaveBtnLock = () => {
     if (saveBtn) saveBtn.disabled = activeUploads > 0;
   };
 
   const setSaveStatus = (mode: 'clean' | 'dirty' | 'saved' | 'error', text?: string) => {
+    if (!saveStatus) return;
     saveStatus.classList.remove('is-dirty', 'is-saved', 'is-error');
     if (mode === 'dirty') {
       saveStatus.classList.add('is-dirty');
@@ -359,7 +347,7 @@ export async function initAdminPage(): Promise<void> {
   };
 
   const markDirty = () => {
-    if (activeNav === 'theme') themeDirty = true;
+    if (section === 'theme') themeDirty = true;
     else contentDirty = true;
     setSaveStatus('dirty', 'Unsaved changes');
   };
@@ -377,7 +365,17 @@ export async function initAdminPage(): Promise<void> {
     return btn;
   };
 
-  const makeField = (labelText: string, inputEl: HTMLElement): HTMLElement => {
+  const makePanelWithTitle = (headingText: string): HTMLDivElement => {
+    const panel = document.createElement('div');
+    panel.className = 'adm-panel adm-form';
+    const h = document.createElement('h2');
+    h.className = 'adm-block-heading';
+    h.textContent = headingText;
+    panel.appendChild(h);
+    return panel;
+  };
+
+  const makeField = (labelText: string, inputEl: HTMLElement, helpText = ''): HTMLElement => {
     const wrap = document.createElement('div');
     wrap.className = 'adm-field';
     const label = document.createElement('label');
@@ -385,6 +383,13 @@ export async function initAdminPage(): Promise<void> {
     label.textContent = labelText;
     wrap.appendChild(label);
     wrap.appendChild(inputEl);
+    if (helpText) {
+      const help = document.createElement('span');
+      help.className = 'adm-hint';
+      help.style.fontSize = '0.8rem';
+      help.textContent = helpText;
+      wrap.appendChild(help);
+    }
     return wrap;
   };
 
@@ -392,7 +397,8 @@ export async function initAdminPage(): Promise<void> {
     labelText: string,
     val: string,
     onChange: (v: string) => void,
-    multiline = false
+    multiline = false,
+    helpText = ''
   ): HTMLElement => {
     if (multiline) {
       const ta = document.createElement('textarea');
@@ -403,7 +409,7 @@ export async function initAdminPage(): Promise<void> {
         onChange(ta.value);
         markDirty();
       });
-      return makeField(labelText, ta);
+      return makeField(labelText, ta, helpText);
     }
     const input = document.createElement('input');
     input.type = 'text';
@@ -413,13 +419,14 @@ export async function initAdminPage(): Promise<void> {
       onChange(input.value);
       markDirty();
     });
-    return makeField(labelText, input);
+    return makeField(labelText, input, helpText);
   };
 
   const makeLinkField = (
     labelText: string,
     val: string,
-    onChange: (v: string) => void
+    onChange: (v: string) => void,
+    helpText = 'Example: /videos or https://instagram.com/yourname'
   ): HTMLElement => {
     const input = document.createElement('input');
     input.type = 'text';
@@ -433,7 +440,7 @@ export async function initAdminPage(): Promise<void> {
         markDirty();
       }
     });
-    return makeField(labelText, input);
+    return makeField(labelText, input, helpText);
   };
 
   const makeVisibilityToggle = (
@@ -444,20 +451,22 @@ export async function initAdminPage(): Promise<void> {
     const bar = document.createElement('div');
     bar.className = 'adm-panel';
     bar.style.display = 'flex';
+    bar.style.flexWrap = 'wrap';
+    bar.style.gap = '0.75rem';
     bar.style.alignItems = 'center';
     bar.style.justifyContent = 'space-between';
 
     const lbl = document.createElement('span');
     lbl.className = 'adm-label';
-    lbl.textContent = `${labelText}: ${isVisible ? 'Visible on site' : 'Hidden on site'}`;
+    lbl.textContent = `${labelText}: ${isVisible ? 'Shown on website' : 'Hidden from website'}`;
 
     const btn = makeBtn(
-      isVisible ? 'Hide Section' : 'Show Section',
+      isVisible ? 'Hide on Website' : 'Show on Website',
       `adm-btn adm-btn-sm${isVisible ? '' : ' adm-btn-primary'}`,
       () => {
         onToggle(!isVisible);
         markDirty();
-        renderSection();
+        renderPage();
       }
     );
 
@@ -492,7 +501,7 @@ export async function initAdminPage(): Promise<void> {
     const input = document.createElement('input');
     input.type = 'url';
     input.className = 'adm-input';
-    input.placeholder = 'Paste image link (https://...)';
+    input.placeholder = 'Paste photo link (https://...)';
     input.value = isValidHttpsUrl(currentUrl) ? currentUrl : '';
     input.addEventListener('input', () => {
       const val = input.value.trim();
@@ -553,7 +562,7 @@ export async function initAdminPage(): Promise<void> {
 
     const label = document.createElement('label');
     label.className = 'adm-label';
-    label.textContent = 'Video Source';
+    label.textContent = 'Video File or Link';
     wrap.appendChild(label);
 
     const isDirectUpload =
@@ -612,7 +621,7 @@ export async function initAdminPage(): Promise<void> {
 
     const uploadedHint = document.createElement('div');
     uploadedHint.className = 'adm-hint';
-    uploadedHint.textContent = isDirectUpload ? `Uploaded: ${currentVideoUrl}` : '';
+    uploadedHint.textContent = isDirectUpload ? 'Video uploaded and ready.' : '';
 
     fileInput.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
@@ -645,7 +654,7 @@ export async function initAdminPage(): Promise<void> {
           progressBar.style.width = `${pct}%`;
         });
         urlInput.value = videoUrl;
-        uploadedHint.textContent = `Uploaded: ${videoUrl}`;
+        uploadedHint.textContent = 'Video uploaded and ready.';
         onVideoChange(videoUrl);
         onAutoThumb(thumbnailUrl);
         markDirty();
@@ -693,15 +702,16 @@ export async function initAdminPage(): Promise<void> {
     const head = document.createElement('div');
     head.className = 'adm-editor-head';
     head.style.marginBottom = '1rem';
-    const h = document.createElement('h3');
-    h.className = 'adm-editor-title';
+    const h = document.createElement('h2');
+    h.className = 'adm-block-heading';
+    h.style.margin = '0';
     h.textContent = headingText;
     head.appendChild(h);
     head.appendChild(
       makeBtn('+ Add Item', 'adm-btn adm-btn-sm adm-btn-primary', () => {
         onAdd();
         markDirty();
-        renderSection();
+        renderPage();
       })
     );
     panel.appendChild(head);
@@ -718,21 +728,21 @@ export async function initAdminPage(): Promise<void> {
       controls.className = 'adm-thumb-actions';
       controls.style.marginBottom = '0.75rem';
       controls.appendChild(
-        makeBtn('Up', 'adm-btn adm-btn-sm', () => {
+        makeBtn('Move Up', 'adm-btn adm-btn-sm', () => {
           if (idx === 0) return;
           const [m] = items.splice(idx, 1);
           items.splice(idx - 1, 0, m);
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
       controls.appendChild(
-        makeBtn('Down', 'adm-btn adm-btn-sm', () => {
+        makeBtn('Move Down', 'adm-btn adm-btn-sm', () => {
           if (idx === items.length - 1) return;
           const [m] = items.splice(idx, 1);
           items.splice(idx + 1, 0, m);
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
       controls.appendChild(
@@ -740,7 +750,7 @@ export async function initAdminPage(): Promise<void> {
           if (!window.confirm('Delete this item?')) return;
           items.splice(idx, 1);
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
 
@@ -753,13 +763,14 @@ export async function initAdminPage(): Promise<void> {
     return panel;
   };
 
-  const renderThumbnailGrid = <T extends { hidden?: boolean }>(
+  const renderMediaPanel = <T extends { hidden?: boolean }>(
+    panelTitle: string,
     items: T[],
     getThumb: (item: T) => string,
     getTitle: (item: T, idx: number) => string,
     onAdd: () => void,
     renderEditor: (item: T, idx: number) => HTMLElement
-  ) => {
+  ): HTMLElement => {
     clearEl(editorHost);
 
     if (editingIndex !== null && items[editingIndex]) {
@@ -774,7 +785,7 @@ export async function initAdminPage(): Promise<void> {
       head.appendChild(
         makeBtn('Done', 'adm-btn adm-btn-sm adm-btn-primary', () => {
           editingIndex = null;
-          renderSection();
+          renderPage();
         })
       );
       panel.appendChild(head);
@@ -782,10 +793,11 @@ export async function initAdminPage(): Promise<void> {
       editorHost.appendChild(panel);
     }
 
+    const mediaPanel = makePanelWithTitle(panelTitle);
+
     const addBar = document.createElement('div');
-    addBar.style.marginBottom = '1rem';
     addBar.appendChild(makeBtn('+ Add New', 'adm-btn adm-btn-primary', onAdd));
-    bodyEl.appendChild(addBar);
+    mediaPanel.appendChild(addBar);
 
     const grid = document.createElement('div');
     grid.className = 'adm-thumb-grid';
@@ -824,7 +836,7 @@ export async function initAdminPage(): Promise<void> {
       actions.appendChild(
         makeBtn('Edit', 'adm-btn adm-btn-sm', () => {
           editingIndex = idx;
-          renderSection();
+          renderPage();
           editorHost.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         })
       );
@@ -832,7 +844,7 @@ export async function initAdminPage(): Promise<void> {
         makeBtn(item.hidden ? 'Show' : 'Hide', 'adm-btn adm-btn-sm', () => {
           item.hidden = !item.hidden;
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
       actions.appendChild(
@@ -842,7 +854,7 @@ export async function initAdminPage(): Promise<void> {
           items.splice(idx - 1, 0, moved);
           if (editingIndex === idx) editingIndex = idx - 1;
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
       actions.appendChild(
@@ -852,7 +864,7 @@ export async function initAdminPage(): Promise<void> {
           items.splice(idx + 1, 0, moved);
           if (editingIndex === idx) editingIndex = idx + 1;
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
       actions.appendChild(
@@ -861,7 +873,7 @@ export async function initAdminPage(): Promise<void> {
           items.splice(idx, 1);
           editingIndex = null;
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
 
@@ -870,12 +882,11 @@ export async function initAdminPage(): Promise<void> {
       grid.appendChild(card);
     });
 
-    bodyEl.appendChild(grid);
+    mediaPanel.appendChild(grid);
+    return mediaPanel;
   };
 
   const renderThemeSection = () => {
-    clearEl(editorHost);
-
     const topPanel = document.createElement('div');
     topPanel.className = 'adm-panel';
 
@@ -892,7 +903,7 @@ export async function initAdminPage(): Promise<void> {
         makeBtn(name, 'adm-btn', () => {
           themeState = sanitizeTheme(JSON.parse(JSON.stringify(THEME_PRESETS[name])));
           markDirty();
-          renderSection();
+          renderPage();
         })
       );
     });
@@ -904,7 +915,7 @@ export async function initAdminPage(): Promise<void> {
           await set(ref(db, 'theme'), themeState);
           themeDirty = false;
           setSaveStatus('saved', 'Saved');
-          renderSection();
+          renderPage();
         } catch (e) {
           setSaveStatus('error', (e as Error).message || 'Reset failed');
         }
@@ -989,13 +1000,13 @@ export async function initAdminPage(): Promise<void> {
       select.addEventListener('change', () => {
         onChange(select.value);
         markDirty();
-        renderSection();
+        renderPage();
       });
       return makeField(label, select);
     };
 
     fontsBody.appendChild(
-      makeFontSelect('Hero Title Font', HERO_FONTS, themeState.fonts.hero, (v) => {
+      makeFontSelect('Welcome Title Font', HERO_FONTS, themeState.fonts.hero, (v) => {
         themeState.fonts.hero = v;
       })
     );
@@ -1005,7 +1016,7 @@ export async function initAdminPage(): Promise<void> {
       })
     );
     fontsBody.appendChild(
-      makeFontSelect('Body & Labels Font', BODY_FONTS, themeState.fonts.body, (v) => {
+      makeFontSelect('Body Text Font', BODY_FONTS, themeState.fonts.body, (v) => {
         themeState.fonts.body = v;
       })
     );
@@ -1015,7 +1026,7 @@ export async function initAdminPage(): Promise<void> {
     const colorsDetails = document.createElement('details');
     colorsDetails.className = 'adm-details';
     const colorsSummary = document.createElement('summary');
-    colorsSummary.textContent = 'Advanced: Section Colors';
+    colorsSummary.textContent = 'Advanced: Colors';
     colorsDetails.appendChild(colorsSummary);
 
     const colorsBody = document.createElement('div');
@@ -1094,9 +1105,7 @@ export async function initAdminPage(): Promise<void> {
   };
 
   const renderAccountSection = () => {
-    clearEl(editorHost);
-    const panel = document.createElement('div');
-    panel.className = 'adm-panel';
+    const panel = makePanelWithTitle('Login Details');
     panel.style.maxWidth = '28rem';
 
     const statusMsg = document.createElement('div');
@@ -1134,7 +1143,7 @@ export async function initAdminPage(): Promise<void> {
 
     form.appendChild(makeField('Current Password', currentPwIn));
     form.appendChild(makeField('New Username', newUserIn));
-    form.appendChild(makeField('New Password (min 6 characters)', newPwIn));
+    form.appendChild(makeField('New Password (at least 6 characters)', newPwIn));
     form.appendChild(makeField('Confirm New Password', confirmPwIn));
     form.appendChild(submitBtn);
 
@@ -1195,7 +1204,7 @@ export async function initAdminPage(): Promise<void> {
         currentPwIn.value = '';
         newPwIn.value = '';
         confirmPwIn.value = '';
-        showAccountMsg('Admin username and password updated.', false);
+        showAccountMsg('Login details updated.', false);
       } catch (err) {
         showAccountMsg((err as Error).message || 'Could not update login.', true);
       } finally {
@@ -1208,104 +1217,99 @@ export async function initAdminPage(): Promise<void> {
     bodyEl.appendChild(panel);
   };
 
-  const renderSection = () => {
+  const renderPage = () => {
+    if (section === 'dashboard') return;
+
     clearEl(subtabsEl);
     clearEl(editorHost);
     clearEl(bodyEl);
 
-    document.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.nav === activeNav);
-    });
-
-    sectionTitle.textContent = SECTION_META[activeNav].title;
-    sectionHint.textContent = SECTION_META[activeNav].hint;
-
-    if (activeNav === 'theme') {
+    if (section === 'theme') {
       renderThemeSection();
       return;
     }
 
-    if (activeNav === 'account') {
+    if (section === 'account') {
       renderAccountSection();
       return;
     }
 
-    if (activeNav === 'intro') {
+    if (section === 'opening') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Intro Animation', state.visibility!.intro !== false, (v) => {
+        makeVisibilityToggle('Opening Animation', state.visibility!.intro !== false, (v) => {
           state.visibility!.intro = v;
         })
       );
-      const textPanel = document.createElement('div');
-      textPanel.className = 'adm-panel adm-form';
+      const textPanel = makePanelWithTitle('Text');
       textPanel.appendChild(
-        makeTextField('Left Name', state.intro!.leftText || '', (v) => {
+        makeTextField('First Word', state.intro!.leftText || '', (v) => {
           state.intro!.leftText = v;
-        })
+        }, false, 'Shown on the left side before the split.')
       );
       textPanel.appendChild(
-        makeTextField('Right Name', state.intro!.rightText || '', (v) => {
+        makeTextField('Second Word', state.intro!.rightText || '', (v) => {
           state.intro!.rightText = v;
-        })
+        }, false, 'Shown on the right side before the split.')
       );
       textPanel.appendChild(
-        makeTextField('Skip Button Label', state.intro!.skipLabel || '', (v) => {
+        makeTextField('Skip Button Text', state.intro!.skipLabel || '', (v) => {
           state.intro!.skipLabel = v;
         })
       );
       bodyEl.appendChild(textPanel);
 
-      const list = state.introPhotos;
-      renderThumbnailGrid(
-        list,
-        (item) => item.image,
-        (_, idx) => `Opening Photo ${idx + 1}`,
-        () => {
-          list.push({ id: `intro-${Date.now()}`, image: '', hidden: false });
-          editingIndex = list.length - 1;
-          markDirty();
-          renderSection();
-        },
-        (item) =>
-          makeImageField('Photo', item.image, (url) => {
-            item.image = url;
-          })
+      bodyEl.appendChild(
+        renderMediaPanel(
+          'Photos/Videos',
+          state.introPhotos,
+          (item) => item.image,
+          (_, idx) => `Opening Photo ${idx + 1}`,
+          () => {
+            state.introPhotos.push({ id: `intro-${Date.now()}`, image: '', hidden: false });
+            editingIndex = state.introPhotos.length - 1;
+            markDirty();
+            renderPage();
+          },
+          (item) =>
+            makeImageField('Photo', item.image, (url) => {
+              item.image = url;
+            })
+        )
       );
       return;
     }
 
-    if (activeNav === 'hero') {
+    if (section === 'welcome') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Hero Section', state.visibility!.hero !== false, (v) => {
+        makeVisibilityToggle('Welcome Screen', state.visibility!.hero !== false, (v) => {
           state.visibility!.hero = v;
         })
       );
-      const panel = document.createElement('div');
-      panel.className = 'adm-panel adm-form';
-      panel.appendChild(
-        makeTextField('Giant Hero Heading', state.hero!.heading || '', (v) => {
+      const textPanel = makePanelWithTitle('Text');
+      textPanel.appendChild(
+        makeTextField('Main Heading', state.hero!.heading || '', (v) => {
           state.hero!.heading = v;
-        })
+        }, false, 'Large display word shown on the yellow welcome screen.')
       );
-      bodyEl.appendChild(panel);
+      bodyEl.appendChild(textPanel);
       return;
     }
 
-    if (activeNav === 'photoWall') {
+    if (section === 'photos') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Home Photo Wall', state.visibility!.photoWall !== false, (v) => {
+        makeVisibilityToggle('Home Photo Grid', state.visibility!.photoWall !== false, (v) => {
           state.visibility!.photoWall = v;
         })
       );
 
       subtabsEl.appendChild(
         makeBtn(
-          'Home Photo Wall',
+          'Home Photo Grid',
           `adm-subtab${photoSub === 'photoWall' ? ' active' : ''}`,
           () => {
             photoSub = 'photoWall';
             editingIndex = null;
-            renderSection();
+            renderPage();
           }
         )
       );
@@ -1316,175 +1320,195 @@ export async function initAdminPage(): Promise<void> {
           () => {
             photoSub = 'photography';
             editingIndex = null;
-            renderSection();
+            renderPage();
           }
         )
       );
 
       if (photoSub === 'photoWall') {
-        const list = state.photoWall;
-        renderThumbnailGrid(
-          list,
-          (item) => item.image,
-          (_, idx) => `Wall Photo ${idx + 1}`,
-          () => {
-            list.push({ id: `pw-${Date.now()}`, image: '', hidden: false });
-            editingIndex = list.length - 1;
-            markDirty();
-            renderSection();
-          },
-          (item) =>
-            makeImageField('Photo', item.image, (url) => {
-              item.image = url;
-            })
-        );
-      } else {
-        const list = state.photography;
-        renderThumbnailGrid(
-          list,
-          (item) => item.image,
-          (item, idx) => item.title || `Photo ${idx + 1}`,
-          () => {
-            list.push({
-              id: `photo-${Date.now()}`,
-              title: 'New Photo',
-              category: 'Wedding',
-              aspectClass: 'aspect-4-5',
-              image: '',
-              hidden: false,
-            });
-            editingIndex = list.length - 1;
-            markDirty();
-            renderSection();
-          },
-          (item: SeedMediaItem) => {
-            const wrap = document.createElement('div');
-            wrap.className = 'adm-form';
-            const catSelect = document.createElement('select');
-            catSelect.className = 'adm-select';
-            ['Wedding', 'Portrait', 'Events'].forEach((c) => {
-              const o = document.createElement('option');
-              o.value = c;
-              o.textContent = c;
-              if (c === item.category) o.selected = true;
-              catSelect.appendChild(o);
-            });
-            catSelect.addEventListener('change', () => {
-              item.category = catSelect.value;
+        bodyEl.appendChild(
+          renderMediaPanel(
+            'Photos/Videos',
+            state.photoWall,
+            (item) => item.image,
+            (_, idx) => `Grid Photo ${idx + 1}`,
+            () => {
+              state.photoWall.push({ id: `pw-${Date.now()}`, image: '', hidden: false });
+              editingIndex = state.photoWall.length - 1;
               markDirty();
-            });
-
-            wrap.appendChild(
-              makeTextField('Title', item.title || '', (v) => {
-                item.title = v;
-              })
-            );
-            wrap.appendChild(makeField('Category', catSelect));
-            wrap.appendChild(
+              renderPage();
+            },
+            (item) =>
               makeImageField('Photo', item.image, (url) => {
                 item.image = url;
               })
-            );
-            return wrap;
-          }
+          )
+        );
+      } else {
+        const textPanel = makePanelWithTitle('Text');
+        const pPhoto = state.pages!.photography!;
+        textPanel.appendChild(
+          makeTextField('Gallery Heading', pPhoto.heading || '', (v) => {
+            pPhoto.heading = v;
+          })
+        );
+        textPanel.appendChild(
+          makeTextField('Gallery Subtitle', pPhoto.subheading || '', (v) => {
+            pPhoto.subheading = v;
+          })
+        );
+        bodyEl.appendChild(textPanel);
+
+        bodyEl.appendChild(
+          renderMediaPanel(
+            'Photos/Videos',
+            state.photography,
+            (item) => item.image,
+            (item, idx) => item.title || `Photo ${idx + 1}`,
+            () => {
+              state.photography.push({
+                id: `photo-${Date.now()}`,
+                title: 'New Photo',
+                category: 'Wedding',
+                aspectClass: 'aspect-4-5',
+                image: '',
+                hidden: false,
+              });
+              editingIndex = state.photography.length - 1;
+              markDirty();
+              renderPage();
+            },
+            (item: SeedMediaItem) => {
+              const wrap = document.createElement('div');
+              wrap.className = 'adm-form';
+              const catSelect = document.createElement('select');
+              catSelect.className = 'adm-select';
+              ['Wedding', 'Portrait', 'Events'].forEach((c) => {
+                const o = document.createElement('option');
+                o.value = c;
+                o.textContent = c;
+                if (c === item.category) o.selected = true;
+                catSelect.appendChild(o);
+              });
+              catSelect.addEventListener('change', () => {
+                item.category = catSelect.value;
+                markDirty();
+              });
+
+              wrap.appendChild(
+                makeTextField('Photo Title', item.title || '', (v) => {
+                  item.title = v;
+                })
+              );
+              wrap.appendChild(makeField('Category', catSelect));
+              wrap.appendChild(
+                makeImageField('Photo', item.image, (url) => {
+                  item.image = url;
+                })
+              );
+              return wrap;
+            }
+          )
         );
       }
       return;
     }
 
-    if (activeNav === 'showreel') {
+    if (section === 'showreel') {
       bodyEl.appendChild(
         makeVisibilityToggle('Showreel & Highlights', state.visibility!.showreel !== false, (v) => {
           state.visibility!.showreel = v;
         })
       );
-      const list = state.workBlocks;
-      renderThumbnailGrid(
-        list,
-        (b) => b.image,
-        (b, idx) => b.cardTitle || b.title || `Highlight ${idx + 1}`,
-        () => {
-          list.push({
-            id: `block-${Date.now()}`,
-            title: 'NEW HIGHLIGHT',
-            cardTitle: 'New Highlight',
-            cardMeta: '',
-            isVideo: true,
-            isVertical: false,
-            videoUrl: '',
-            image: '',
-            viewMoreLabel: 'VIEW MORE',
-            viewMoreHref: '/videos',
-            hidden: false,
-          });
-          editingIndex = list.length - 1;
-          markDirty();
-          renderSection();
-        },
-        (block: SeedWorkBlock) => {
-          const wrap = document.createElement('div');
-          wrap.className = 'adm-form';
-          const posterFieldHost = document.createElement('div');
-          const renderPosterField = () => {
-            clearEl(posterFieldHost);
-            posterFieldHost.appendChild(
-              makeImageField('Poster Image (auto-generated or custom)', block.image || '', (url) => {
-                block.image = url;
+      bodyEl.appendChild(
+        renderMediaPanel(
+          'Photos/Videos',
+          state.workBlocks,
+          (b) => b.image,
+          (b, idx) => b.cardTitle || b.title || `Card ${idx + 1}`,
+          () => {
+            state.workBlocks.push({
+              id: `block-${Date.now()}`,
+              title: 'NEW HIGHLIGHT',
+              cardTitle: 'New Highlight',
+              cardMeta: '',
+              isVideo: true,
+              isVertical: false,
+              videoUrl: '',
+              image: '',
+              viewMoreLabel: 'VIEW MORE',
+              viewMoreHref: '/videos',
+              hidden: false,
+            });
+            editingIndex = state.workBlocks.length - 1;
+            markDirty();
+            renderPage();
+          },
+          (block: SeedWorkBlock) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'adm-form';
+            const posterFieldHost = document.createElement('div');
+            const renderPosterField = () => {
+              clearEl(posterFieldHost);
+              posterFieldHost.appendChild(
+                makeImageField('Cover Photo (auto-created or custom)', block.image || '', (url) => {
+                  block.image = url;
+                })
+              );
+            };
+            renderPosterField();
+
+            wrap.appendChild(
+              makeTextField('Section Title', block.title || '', (v) => {
+                block.title = v;
               })
             );
-          };
-          renderPosterField();
-
-          wrap.appendChild(
-            makeTextField('Section Heading', block.title || '', (v) => {
-              block.title = v;
-            })
-          );
-          wrap.appendChild(
-            makeTextField('Card Title', block.cardTitle || '', (v) => {
-              block.cardTitle = v;
-            })
-          );
-          wrap.appendChild(
-            makeTextField('Card Subtitle / Meta', block.cardMeta || '', (v) => {
-              block.cardMeta = v;
-            })
-          );
-          wrap.appendChild(
-            makeTextField('Button Label', block.viewMoreLabel || '', (v) => {
-              block.viewMoreLabel = v;
-            })
-          );
-          wrap.appendChild(
-            makeLinkField('Button Link', block.viewMoreHref || '', (v) => {
-              block.viewMoreHref = v;
-            })
-          );
-          wrap.appendChild(
-            makeVideoSourceField(
-              block.videoUrl || '',
-              (url) => {
-                block.videoUrl = url;
-                block.isVideo = Boolean(url);
-              },
-              (autoThumb) => {
-                block.image = autoThumb;
-                renderPosterField();
-              }
-            )
-          );
-          wrap.appendChild(posterFieldHost);
-          return wrap;
-        }
+            wrap.appendChild(
+              makeTextField('Card Title', block.cardTitle || '', (v) => {
+                block.cardTitle = v;
+              })
+            );
+            wrap.appendChild(
+              makeTextField('Small Subtitle', block.cardMeta || '', (v) => {
+                block.cardMeta = v;
+              })
+            );
+            wrap.appendChild(
+              makeTextField('Button Text', block.viewMoreLabel || '', (v) => {
+                block.viewMoreLabel = v;
+              })
+            );
+            wrap.appendChild(
+              makeLinkField('Button Link', block.viewMoreHref || '', (v) => {
+                block.viewMoreHref = v;
+              })
+            );
+            wrap.appendChild(
+              makeVideoSourceField(
+                block.videoUrl || '',
+                (url) => {
+                  block.videoUrl = url;
+                  block.isVideo = Boolean(url);
+                },
+                (autoThumb) => {
+                  block.image = autoThumb;
+                  renderPosterField();
+                }
+              )
+            );
+            wrap.appendChild(posterFieldHost);
+            return wrap;
+          }
+        )
       );
       return;
     }
 
-    if (activeNav === 'videos' || activeNav === 'reels') {
-      const isVideos = activeNav === 'videos';
+    if (section === 'videos' || section === 'reels') {
+      const isVideos = section === 'videos';
       bodyEl.appendChild(
         makeVisibilityToggle(
-          isVideos ? 'Full Videos Section' : 'Short Reels Section',
+          isVideos ? 'Videos Section' : 'Reels Section',
           isVideos ? state.visibility!.videos !== false : state.visibility!.reels !== false,
           (v) => {
             if (isVideos) state.visibility!.videos = v;
@@ -1493,153 +1517,213 @@ export async function initAdminPage(): Promise<void> {
         )
       );
 
-      const list = state[activeNav];
-      renderThumbnailGrid(
-        list,
-        (item) => item.thumbnail,
-        (item, idx) => item.title || `Video ${idx + 1}`,
-        () => {
-          list.push({
-            id: `${activeNav}-${Date.now()}`,
-            title: 'New Video',
-            category: '',
-            duration: '',
-            thumbnail: '',
-            videoUrl: '',
-            hidden: false,
-          });
-          editingIndex = list.length - 1;
-          markDirty();
-          renderSection();
-        },
-        (item: SeedVideoItem) => {
-          const wrap = document.createElement('div');
-          wrap.className = 'adm-form';
-          const thumbFieldHost = document.createElement('div');
-          const renderThumbField = () => {
-            clearEl(thumbFieldHost);
-            thumbFieldHost.appendChild(
-              makeImageField('Thumbnail (auto-generated or custom)', item.thumbnail || '', (url) => {
-                item.thumbnail = url;
-              })
-            );
-          };
-          renderThumbField();
+      const textPanel = makePanelWithTitle('Text');
+      const pVid = state.pages!.videos!;
+      if (isVideos) {
+        textPanel.appendChild(
+          makeTextField('Heading', pVid.heading || '', (v) => {
+            pVid.heading = v;
+          })
+        );
+        textPanel.appendChild(
+          makeTextField('Subtitle', pVid.subheading || '', (v) => {
+            pVid.subheading = v;
+          })
+        );
+      } else {
+        textPanel.appendChild(
+          makeTextField('Heading', pVid.reelsHeading || '', (v) => {
+            pVid.reelsHeading = v;
+          })
+        );
+        textPanel.appendChild(
+          makeTextField('Subtitle', pVid.reelsSubheading || '', (v) => {
+            pVid.reelsSubheading = v;
+          })
+        );
+      }
+      bodyEl.appendChild(textPanel);
 
-          wrap.appendChild(
-            makeTextField('Title', item.title || '', (v) => {
-              item.title = v;
-            })
-          );
-          wrap.appendChild(
-            makeTextField('Category', item.category || '', (v) => {
-              item.category = v;
-            })
-          );
-          if (isVideos) {
+      const list = state[section];
+      bodyEl.appendChild(
+        renderMediaPanel(
+          'Photos/Videos',
+          list,
+          (item) => item.thumbnail,
+          (item, idx) => item.title || `Video ${idx + 1}`,
+          () => {
+            list.push({
+              id: `${section}-${Date.now()}`,
+              title: 'New Video',
+              category: '',
+              duration: '',
+              thumbnail: '',
+              videoUrl: '',
+              hidden: false,
+            });
+            editingIndex = list.length - 1;
+            markDirty();
+            renderPage();
+          },
+          (item: SeedVideoItem) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'adm-form';
+            const thumbFieldHost = document.createElement('div');
+            const renderThumbField = () => {
+              clearEl(thumbFieldHost);
+              thumbFieldHost.appendChild(
+                makeImageField(
+                  'Cover Photo (auto-created or custom)',
+                  item.thumbnail || '',
+                  (url) => {
+                    item.thumbnail = url;
+                  }
+                )
+              );
+            };
+            renderThumbField();
+
             wrap.appendChild(
-              makeTextField('Duration', item.duration || '', (v) => {
-                item.duration = v;
+              makeTextField('Title', item.title || '', (v) => {
+                item.title = v;
               })
             );
+            wrap.appendChild(
+              makeTextField('Category', item.category || '', (v) => {
+                item.category = v;
+              })
+            );
+            if (isVideos) {
+              wrap.appendChild(
+                makeTextField('Length (example: 02:30)', item.duration || '', (v) => {
+                  item.duration = v;
+                })
+              );
+            }
+            wrap.appendChild(
+              makeVideoSourceField(
+                item.videoUrl || '',
+                (url) => {
+                  item.videoUrl = url;
+                },
+                (autoThumb) => {
+                  item.thumbnail = autoThumb;
+                  renderThumbField();
+                }
+              )
+            );
+            wrap.appendChild(thumbFieldHost);
+            return wrap;
           }
-          wrap.appendChild(
-            makeVideoSourceField(
-              item.videoUrl || '',
-              (url) => {
-                item.videoUrl = url;
-              },
-              (autoThumb) => {
-                item.thumbnail = autoThumb;
-                renderThumbField();
-              }
-            )
-          );
-          wrap.appendChild(thumbFieldHost);
-          return wrap;
-        }
+        )
       );
       return;
     }
 
-    if (activeNav === 'beforeAfter') {
+    if (section === 'before-after') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Before / After Section', state.visibility!.beforeAfter !== false, (v) => {
+        makeVisibilityToggle('Before & After', state.visibility!.beforeAfter !== false, (v) => {
           state.visibility!.beforeAfter = v;
           state.beforeAfter.hidden = !v;
         })
       );
-      const panel = document.createElement('div');
-      panel.className = 'adm-panel adm-form';
-      panel.appendChild(
+
+      const textPanel = makePanelWithTitle('Text');
+      const pEdit = state.pages!.editing!;
+      textPanel.appendChild(
+        makeTextField('Page Heading', pEdit.heading || '', (v) => {
+          pEdit.heading = v;
+        })
+      );
+      textPanel.appendChild(
+        makeTextField('Page Subtitle', pEdit.subheading || '', (v) => {
+          pEdit.subheading = v;
+        })
+      );
+      textPanel.appendChild(
+        makeTextField('Left Label (Before)', pEdit.beforeLabel || '', (v) => {
+          pEdit.beforeLabel = v;
+        })
+      );
+      textPanel.appendChild(
+        makeTextField('Right Label (After)', pEdit.afterLabel || '', (v) => {
+          pEdit.afterLabel = v;
+        })
+      );
+      bodyEl.appendChild(textPanel);
+
+      const mediaPanel = makePanelWithTitle('Photos/Videos');
+      mediaPanel.appendChild(
         makeImageField('Before Photo (Raw)', state.beforeAfter.beforeImage, (url) => {
           state.beforeAfter.beforeImage = url;
         })
       );
-      panel.appendChild(
+      mediaPanel.appendChild(
         makeImageField('After Photo (Edited)', state.beforeAfter.afterImage, (url) => {
           state.beforeAfter.afterImage = url;
         })
       );
-      bodyEl.appendChild(panel);
+      bodyEl.appendChild(mediaPanel);
       return;
     }
 
-    if (activeNav === 'about') {
+    if (section === 'about') {
       bodyEl.appendChild(
         makeVisibilityToggle('About Section', state.visibility!.about !== false, (v) => {
           state.visibility!.about = v;
         })
       );
 
-      const aboutPanel = document.createElement('div');
-      aboutPanel.className = 'adm-panel adm-form';
-      aboutPanel.appendChild(
-        makeImageField('About Portrait', state.about.portraitImage, (url) => {
-          state.about.portraitImage = url;
-        })
-      );
-      aboutPanel.appendChild(
-        makeTextField('Home Name', state.about.name || '', (v) => {
+      const textPanel = makePanelWithTitle('Text');
+      textPanel.appendChild(
+        makeTextField('Name (Home Page)', state.about.name || '', (v) => {
           state.about.name = v;
         })
       );
-      aboutPanel.appendChild(
-        makeTextField('Role / Subtitle', state.about.role || '', (v) => {
+      textPanel.appendChild(
+        makeTextField('Role / Tagline', state.about.role || '', (v) => {
           state.about.role = v;
         })
       );
-      aboutPanel.appendChild(
-        makeTextField('Home Quote', state.about.quote || '', (v) => {
+      textPanel.appendChild(
+        makeTextField('Quote (Home Page)', state.about.quote || '', (v) => {
           state.about.quote = v;
         }, true)
       );
-      aboutPanel.appendChild(
+      textPanel.appendChild(
         makeTextField('About Page Heading', state.about.pageHeading || '', (v) => {
           state.about.pageHeading = v;
         })
       );
-      aboutPanel.appendChild(
+      textPanel.appendChild(
         makeTextField('About Page Bio', state.about.bio || '', (v) => {
           state.about.bio = v;
         }, true)
       );
-      aboutPanel.appendChild(
-        makeTextField('Button Label', state.about.ctaLabel || '', (v) => {
+      textPanel.appendChild(
+        makeTextField('Button Text', state.about.ctaLabel || '', (v) => {
           state.about.ctaLabel = v;
         })
       );
-      aboutPanel.appendChild(
+      textPanel.appendChild(
         makeLinkField('Button Link', state.about.ctaHref || '', (v) => {
           state.about.ctaHref = v;
         })
       );
-      bodyEl.appendChild(aboutPanel);
+      bodyEl.appendChild(textPanel);
+
+      const mediaPanel = makePanelWithTitle('Photos/Videos');
+      mediaPanel.appendChild(
+        makeImageField('Portrait Photo', state.about.portraitImage, (url) => {
+          state.about.portraitImage = url;
+        })
+      );
+      bodyEl.appendChild(mediaPanel);
 
       const details = state.about.details!;
       bodyEl.appendChild(
         renderListEditor<AboutDetailData>(
-          'Home Details Grid',
+          'Quick Details Grid',
           details,
           () => details.push({ label: 'LABEL', value: 'VALUE' }),
           (d) => {
@@ -1665,19 +1749,18 @@ export async function initAdminPage(): Promise<void> {
           state.visibility!.services = v;
         })
       );
-      const svcHeadPanel = document.createElement('div');
-      svcHeadPanel.className = 'adm-panel adm-form';
-      svcHeadPanel.appendChild(
+      const svcTextPanel = makePanelWithTitle('Services Text');
+      svcTextPanel.appendChild(
         makeTextField('Services Heading', state.services!.heading || '', (v) => {
           state.services!.heading = v;
         })
       );
-      svcHeadPanel.appendChild(
+      svcTextPanel.appendChild(
         makeTextField('Services Subtitle', state.services!.subheading || '', (v) => {
           state.services!.subheading = v;
         })
       );
-      bodyEl.appendChild(svcHeadPanel);
+      bodyEl.appendChild(svcTextPanel);
 
       const svcItems = state.services!.items!;
       bodyEl.appendChild(
@@ -1710,14 +1793,13 @@ export async function initAdminPage(): Promise<void> {
       return;
     }
 
-    if (activeNav === 'contact') {
+    if (section === 'contact') {
       bodyEl.appendChild(
         makeVisibilityToggle('Contact Page', state.visibility!.contact !== false, (v) => {
           state.visibility!.contact = v;
         })
       );
-      const cPanel = document.createElement('div');
-      cPanel.className = 'adm-panel adm-form';
+      const cPanel = makePanelWithTitle('Text');
       cPanel.appendChild(
         makeTextField('Contact Heading', state.contact!.heading || '', (v) => {
           state.contact!.heading = v;
@@ -1729,7 +1811,7 @@ export async function initAdminPage(): Promise<void> {
         })
       );
       cPanel.appendChild(
-        makeTextField('WhatsApp Button Label', state.contact!.whatsappLabel || '', (v) => {
+        makeTextField('WhatsApp Button Text', state.contact!.whatsappLabel || '', (v) => {
           state.contact!.whatsappLabel = v;
         })
       );
@@ -1739,7 +1821,7 @@ export async function initAdminPage(): Promise<void> {
         })
       );
       cPanel.appendChild(
-        makeTextField('Instagram Button Label', state.contact!.instagramLabel || '', (v) => {
+        makeTextField('Instagram Button Text', state.contact!.instagramLabel || '', (v) => {
           state.contact!.instagramLabel = v;
         })
       );
@@ -1755,15 +1837,14 @@ export async function initAdminPage(): Promise<void> {
           state.visibility!.footer = v;
         })
       );
-      const fPanel = document.createElement('div');
-      fPanel.className = 'adm-panel adm-form';
+      const fPanel = makePanelWithTitle('Footer Text');
       fPanel.appendChild(
         makeTextField('Footer Giant Heading', state.footer!.heading || '', (v) => {
           state.footer!.heading = v;
         })
       );
       fPanel.appendChild(
-        makeTextField('Copyright Text', state.footer!.copyright || '', (v) => {
+        makeTextField('Copyright Line', state.footer!.copyright || '', (v) => {
           state.footer!.copyright = v;
         })
       );
@@ -1772,14 +1853,14 @@ export async function initAdminPage(): Promise<void> {
       const cells = state.footer!.cells!;
       bodyEl.appendChild(
         renderListEditor<FooterCellData>(
-          'Footer Link Cells',
+          'Footer Link Cards',
           cells,
           () => cells.push({ label: 'NEW LINK', sublabel: '', href: '/', external: false }),
           (cell) => {
             const w = document.createElement('div');
             w.className = 'adm-form';
             w.appendChild(
-              makeTextField('Label', cell.label, (v) => {
+              makeTextField('Title', cell.label, (v) => {
                 cell.label = v;
               })
             );
@@ -1801,16 +1882,15 @@ export async function initAdminPage(): Promise<void> {
       return;
     }
 
-    if (activeNav === 'navbar') {
+    if (section === 'menu') {
       bodyEl.appendChild(
-        makeVisibilityToggle('Navbar', state.visibility!.navbar !== false, (v) => {
+        makeVisibilityToggle('Top Menu Bar', state.visibility!.navbar !== false, (v) => {
           state.visibility!.navbar = v;
         })
       );
-      const navPanel = document.createElement('div');
-      navPanel.className = 'adm-panel adm-form';
+      const navPanel = makePanelWithTitle('Text');
       navPanel.appendChild(
-        makeTextField('Brand Name', state.navbar!.brandName || '', (v) => {
+        makeTextField('Site Name', state.navbar!.brandName || '', (v) => {
           state.navbar!.brandName = v;
         })
       );
@@ -1819,7 +1899,7 @@ export async function initAdminPage(): Promise<void> {
       const navLinks = state.navbar!.links!;
       bodyEl.appendChild(
         renderListEditor<NavLinkData>(
-          'Navbar Links',
+          'Menu Links',
           navLinks,
           () => navLinks.push({ label: 'NEW PAGE', href: '/' }),
           (link) => {
@@ -1831,7 +1911,7 @@ export async function initAdminPage(): Promise<void> {
               })
             );
             w.appendChild(
-              makeLinkField('Link', link.href, (v) => {
+              makeLinkField('Page Link', link.href, (v) => {
                 link.href = v;
               })
             );
@@ -1840,14 +1920,7 @@ export async function initAdminPage(): Promise<void> {
         )
       );
 
-      // Other pages' headings and text
-      const pagesPanel = document.createElement('div');
-      pagesPanel.className = 'adm-panel adm-form';
-      const ph = document.createElement('h3');
-      ph.className = 'adm-editor-title';
-      ph.textContent = 'Other Pages Headings & Text';
-      pagesPanel.appendChild(ph);
-
+      const pagesPanel = makePanelWithTitle('Other Page Headings');
       const pPhoto = state.pages!.photography!;
       pagesPanel.appendChild(
         makeTextField('Photography Page Heading', pPhoto.heading || '', (v) => {
@@ -1884,37 +1957,18 @@ export async function initAdminPage(): Promise<void> {
 
       const pEdit = state.pages!.editing!;
       pagesPanel.appendChild(
-        makeTextField('Editing Page Heading', pEdit.heading || '', (v) => {
+        makeTextField('Before & After Page Heading', pEdit.heading || '', (v) => {
           pEdit.heading = v;
         })
       );
       pagesPanel.appendChild(
-        makeTextField('Editing Page Subtitle', pEdit.subheading || '', (v) => {
+        makeTextField('Before & After Page Subtitle', pEdit.subheading || '', (v) => {
           pEdit.subheading = v;
         })
       );
-      pagesPanel.appendChild(
-        makeTextField('Before Label', pEdit.beforeLabel || '', (v) => {
-          pEdit.beforeLabel = v;
-        })
-      );
-      pagesPanel.appendChild(
-        makeTextField('After Label', pEdit.afterLabel || '', (v) => {
-          pEdit.afterLabel = v;
-        })
-      );
-
       bodyEl.appendChild(pagesPanel);
     }
   };
-
-  document.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeNav = btn.dataset.nav as MainNav;
-      editingIndex = null;
-      renderSection();
-    });
-  });
 
   const openManager = async () => {
     authWrap.classList.add('hidden');
@@ -1932,20 +1986,19 @@ export async function initAdminPage(): Promise<void> {
       setSaveStatus('error', 'Could not load saved data');
     }
     setSaveStatus('clean', 'All changes saved');
-    renderSection();
+    renderPage();
   };
 
   saveBtn?.addEventListener('click', async () => {
     try {
-      if (contentDirty) {
-        await update(ref(db, 'content'), state);
-        contentDirty = false;
-      }
-      if (themeDirty || activeNav === 'theme') {
+      if (section === 'theme') {
         const cleanTheme = sanitizeTheme(themeState);
         await set(ref(db, 'theme'), cleanTheme);
         themeState = cleanTheme;
         themeDirty = false;
+      } else {
+        await update(ref(db, 'content'), state);
+        contentDirty = false;
       }
       setSaveStatus('saved', 'Saved');
     } catch (e) {
@@ -1961,15 +2014,19 @@ export async function initAdminPage(): Promise<void> {
       const snap = await get(ref(db, 'content'));
       state = normalizeContent(snap.exists() ? (snap.val() as Partial<ContentData>) : cloned);
       contentDirty = false;
-      editingIndex = null;
       setSaveStatus('saved', 'Saved');
-      renderSection();
+      window.alert('Sample content loaded.');
     } catch (e) {
-      setSaveStatus('error', (e as Error).message || 'Could not load sample content');
+      window.alert((e as Error).message || 'Could not load sample content');
     }
   });
 
   document.getElementById('admin-logout-btn')?.addEventListener('click', () => {
+    if ((contentDirty || themeDirty) && !window.confirm('You have unsaved changes. Log out anyway?')) {
+      return;
+    }
+    contentDirty = false;
+    themeDirty = false;
     sessionStorage.removeItem(ADMIN_SESSION_KEY);
     managerBox.classList.add('hidden');
     authWrap.classList.remove('hidden');
