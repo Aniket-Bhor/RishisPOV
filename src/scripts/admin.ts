@@ -69,7 +69,7 @@ async function hashPasswordPbkdf2(password: string, saltHex: string): Promise<st
 }
 
 function parseWhatsAppHref(href: string): { code: string; number: string } {
-  const match = href.match(/wa\.me\/(\d+)/i);
+  const match = href.match(/(?:wa\.me\/|phone=)(\d+)/i);
   if (!match) return { code: '91', number: '' };
   const digits = match[1];
   if (digits.startsWith('91') && digits.length > 10) {

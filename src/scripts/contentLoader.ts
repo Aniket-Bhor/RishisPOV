@@ -22,6 +22,27 @@ export function isSafeHref(value: unknown): value is string {
   return isValidHttpsUrl(trimmed);
 }
 
+function normalizeWhatsAppHref(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '');
+    if (host === 'wa.me') {
+      const digits = parsed.pathname.replace(/\D/g, '');
+      return digits ? `https://wa.me/${digits}` : '';
+    }
+    if (host === 'web.whatsapp.com' || host === 'api.whatsapp.com') {
+      const digits = (parsed.searchParams.get('phone') || '').replace(/\D/g, '');
+      return digits ? `https://wa.me/${digits}` : '';
+    }
+  } catch {
+    return '';
+  }
+  return trimmed;
+}
+
 export async function fetchContentFromDb(): Promise<Partial<ContentData> | null> {
   try {
     const snap = await get(ref(db, 'content'));
@@ -598,7 +619,11 @@ function populateContactAndFooter(content: Partial<ContentData> | null): void {
   if (c) {
     setTextOrHide('contact-page-heading', c.heading);
     setTextOrHide('contact-page-subheading', c.subheading);
-    setLinkOrHide('contact-whatsapp-btn', c.whatsappLabel, c.whatsappHref);
+    setLinkOrHide(
+      'contact-whatsapp-btn',
+      c.whatsappLabel,
+      normalizeWhatsAppHref(c.whatsappHref)
+    );
     setLinkOrHide('contact-instagram-btn', c.instagramLabel, c.instagramHref);
   }
 
@@ -619,10 +644,11 @@ function populateContactAndFooter(content: Partial<ContentData> | null): void {
         f.cells
           .filter((cell) => cell.label?.trim() && isSafeHref(cell.href))
           .forEach((cell) => {
+            const normalizedHref = normalizeWhatsAppHref(cell.href) || cell.href;
             const a = document.createElement('a');
             a.className = 'footer-cell';
-            a.href = cell.href;
-            if (cell.external || cell.href.startsWith('https://')) {
+            a.href = normalizedHref;
+            if (cell.external || normalizedHref.startsWith('https://')) {
               a.target = '_blank';
               a.rel = 'noopener noreferrer';
             }
